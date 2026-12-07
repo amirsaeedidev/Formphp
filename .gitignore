@@ -1,0 +1,30 @@
+/storage/app.sqlite
+/storage/app.sqlite-shm
+/storage/app.sqlite-wal
+/storage/.app-key
+/storage/sms-retry.lock
+/storage/sessions/*
+!/storage/sessions/.gitkeep
+/storage/receipts/*
+!/storage/receipts/.gitkeep
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/backups/*
+!/storage/backups/.gitkeep
+/.env
+/node_modules/
+*.log
+
+# Runtime connection-control state (never source or deployment data)
+/storage/.mysql-maintenance.lock
+/storage/.session-generation
+/storage/.session-generation.tmp
+/storage/.db-settings-rate-*.json
+# One-time browser setup and generated private config locator
+/storage/.setup-access.json
+/storage/.setup-rate.json
+/storage/.fresh-install.lock
+/storage/.fresh-install-state.json
+/storage/.fresh-installed
+/storage/.config-location.json
+/storage/*.tmp

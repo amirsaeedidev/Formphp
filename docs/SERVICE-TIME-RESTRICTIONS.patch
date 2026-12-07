@@ -1,0 +1,2164 @@
+# Moein Booking — محدودیت ساعتی هر خدمت + مدت انعطاف‌پذیر (ساختار دیتابیس نسخه ۱۶ به ۱۷)
+# تولیدشده با diff در برابر بستهٔ اصلی moein-booking-fresh-install-full.zip
+# اعمال در ریشهٔ پروژه:  patch -p1 < docs/SERVICE-TIME-RESTRICTIONS.patch
+
+diff -ru a/DATABASE-SETTINGS.fa.md b/DATABASE-SETTINGS.fa.md
+--- a/DATABASE-SETTINGS.fa.md	2026-09-11 00:00:00.000000000 +0000
++++ b/DATABASE-SETTINGS.fa.md	2026-10-09 21:51:08.893626372 +0000
+@@ -25,7 +25,8 @@
+ ## چه تغییراتی مجازند؟
+ 
+ - تغییر کاربر/رمز اتصال **همان دیتابیس موجود**، بعد از بررسی دسترسی‌ها.
+-- انتخاب دیتابیس دیگری روی **همان MySQL محلی**، فقط اگر نسخه ۱۶، تعریف دقیق جدول‌ها، تمام رکوردها و checksum آنها با سایت فعلی یکسان و شمارنده شناسه‌ها عقب‌تر نباشد. مالک هم باید در مقصد معتبر باشد.
++- انتخاب دیتابیس دیگری روی **همان MySQL محلی**، فقط اگر نسخه ۱۷، تعریف دقیق جدول‌ها، تمام رکوردها و checksum آنها با سایت فعلی یکسان و شمارنده شناسه‌ها عقب‌تر نباشد. مالک هم باید در مقصد معتبر باشد. دیتابیس مقصدی که هنوز نسخه ۱۶ است باید قبل از تعویض با `php scripts/upgrade-schema.php` ارتقا یابد (ارتقای خودکار فقط روی دیتابیس فعال انجام می‌شود).
++- راهنمای قابلیت محدودیت ساعتی خدمات و تغییرات نسخه ۱۷: [docs/SERVICE-TIME-RESTRICTIONS.fa.md](docs/SERVICE-TIME-RESTRICTIONS.fa.md).
+ - دیتابیس خالی، قدیمی، متفاوت یا دارای ساختار نامعتبر جای سایت فعال قرار نمی‌گیرد؛ **این فرم انتقال داده، import، حذف جدول یا بازنشانی سایت انجام نمی‌دهد**.
+ - اگر قصد انتقال به دیتابیس دیگر دارید، ابتدا در یک پنجره نگهداری و با پشتیبان معتبر، کپی کامل و تازه تهیه کنید. تفاوت حتی در جدول‌های سابقه فعالیت، نرخ درخواست یا ورود مدیر می‌تواند بررسی تطابق را متوقف کند؛ این رفتار عمدی است، نه مجوز نادیده‌گرفتن اختلاف.
+ - رابط پنلی فقط `localhost` / `127.0.0.1` و پورت فعلی را پشتیبانی می‌کند. تغییر سرور، پورت یا MySQL راه‌دور به پشتیبانی هاست سپرده می‌شود؛ این بخش راهی برای اتصال آزمایشی به نشانی‌های دلخواه شبکه نیست.
+diff -ru a/README.md b/README.md
+--- a/README.md	2026-09-11 00:00:00.000000000 +0000
++++ b/README.md	2026-10-09 21:51:16.225626372 +0000
+@@ -21,6 +21,9 @@
+ 
+ رزرو و زمان‌بندی، تقویم و روزهای قابل رزرو، مدیریت نوبت/مشتری، تغییر زمان و لغو، خدمات، بیعانه و رسید، اتصال بله، پیامک عادی و پترن مستقل، صف/تلاش مجدد، تنظیمات و کنترل نقش‌ها، پشتیبان/بازیابی و مدیریت امن اتصال دیتابیس همچنان در معماری قبلی وجود دارند. پروژه از صفر بازنویسی نشده است.
+ 
++**تازه در این نسخه:** هر خدمت می‌تواند محدود به بازه(های) ساعتی مشخصی باشد (مثلاً فقط ۱۰:۰۰ تا ۱۴:۰۰)، مدت خدمت گزینه‌های آماده ۳۰/۶۰/۹۰/۱۲۰ دقیقه و ورود دستی دارد، و خدمت محدودشده ساعت‌های آزاد را با گام مدت خودش نمایش می‌دهد (نیم‌ساعتی برای خدمت ۳۰ دقیقه‌ای، دوساعته برای خدمت ۱۲۰ دقیقه‌ای). خدمات بدون محدودیت دقیقاً مثل قبل از تمام ساعات کاری استفاده می‌کنند. ساختار دیتابیس به نسخه ۱۷ ارتقا یافته است؛ ارتقا خودکار، فقط افزودنی و بدون حذف داده انجام می‌شود و سایت‌های نسخه ۱۶ با اولین درخواست یا با `php scripts/upgrade-schema.php` به‌روز می‌شوند.
++
++- [محدودیت ساعتی هر خدمت و مدت انعطاف‌پذیر (نسخه ساختار ۱۷)](docs/SERVICE-TIME-RESTRICTIONS.fa.md)
+ - [تنظیمات پیامک](SMS-UPDATE.fa.md)
+ - [مدیریت اتصال بعد از نصب، فقط برای مالک](DATABASE-SETTINGS.fa.md)
+ - [گزارش آزمون همین نسخه](docs/FRESH-INSTALL-VERIFICATION.fa.md)
+diff -ru a/admin/api/catalog.php b/admin/api/catalog.php
+--- a/admin/api/catalog.php	2026-09-11 00:00:00.000000000 +0000
++++ b/admin/api/catalog.php	2026-10-09 21:25:32.773626372 +0000
+@@ -1,9 +1,27 @@
+ <?php
+ declare(strict_types=1);require dirname(__DIR__,2).'/app/bootstrap.php';
+-use App\Audit;use App\Auth;use App\Database;use App\Helpers;use App\Security;
++use App\Audit;use App\Auth;use App\Database;use App\Helpers;use App\ScheduleRules;use App\Security;
+ Auth::requirePermission('services.manage',true);if(($_SERVER['REQUEST_METHOD']??'')!=='POST')Helpers::json(['success'=>false,'message'=>'روش درخواست معتبر نیست.'],405);if(!Helpers::verifyCsrf($_SERVER['HTTP_X_CSRF_TOKEN']??null))Helpers::json(['success'=>false,'message'=>'درخواست امنیتی معتبر نیست.'],419);$data=Helpers::requestData();$action=(string)($data['action']??'');
+ try{
+- if($action==='save'){$id=filter_var($data['id']??null,FILTER_VALIDATE_INT)?:null;$name=trim((string)($data['name']??''));$pricingMode=(string)($data['pricing_mode']??'fixed');if(!in_array($pricingMode,['fixed','call'],true))throw new RuntimeException('نوع قیمت‌گذاری معتبر نیست.');$price=$pricingMode==='call'?0:filter_var($data['price_toman']??null,FILTER_VALIDATE_INT);$deposit=$pricingMode==='call'?0:(($data['deposit_percent']??'')===''?null:filter_var($data['deposit_percent'],FILTER_VALIDATE_INT));$duration=filter_var($data['duration_minutes']??null,FILTER_VALIDATE_INT);$buffer=filter_var($data['buffer_minutes']??null,FILTER_VALIDATE_INT);$description=mb_substr(trim((string)($data['description']??'')),0,1000);$active=!empty($data['active'])?1:0;if(mb_strlen($name)<2||mb_strlen($name)>100)throw new RuntimeException('نام خدمت معتبر نیست.');if($price===false||$price<0)throw new RuntimeException('قیمت معتبر نیست.');if($deposit!==null&&($deposit===false||$deposit<0||$deposit>100))throw new RuntimeException('درصد بیعانه معتبر نیست.');if($duration===false||$duration<5||$duration>720||$buffer===false||$buffer<0||$buffer>180)throw new RuntimeException('مدت یا زمان بافر معتبر نیست.');Database::transaction(function(PDO$pdo)use(&$id,$name,$price,$pricingMode,$deposit,$duration,$buffer,$description,$active):void{$now=date('Y-m-d H:i:s');$old=null;if($id){$q=$pdo->prepare('SELECT * FROM services WHERE id=:id AND deleted_at IS NULL');$q->execute(['id'=>$id]);$old=$q->fetch();if(!$old)throw new RuntimeException('خدمت پیدا نشد.');$pdo->prepare('UPDATE services SET name=:name,price_toman=:price,pricing_mode=:pricingMode,deposit_percent=:deposit,duration_minutes=:duration,buffer_minutes=:buffer,description=:description,active=:active,updated_at=:now WHERE id=:id')->execute(compact('name','price','pricingMode','deposit','duration','buffer','description','active','now','id'));}else{$pdo->prepare('INSERT INTO services(name,price_toman,pricing_mode,deposit_percent,duration_minutes,buffer_minutes,description,active,created_at,updated_at)VALUES(:name,:price,:pricingMode,:deposit,:duration,:buffer,:description,:active,:now,:now)')->execute(compact('name','price','pricingMode','deposit','duration','buffer','description','active','now'));$id=(int)$pdo->lastInsertId();}Audit::log($old?'update':'create','service',$id,$old?:null,['name'=>$name,'pricing_mode'=>$pricingMode,'price_toman'=>$price,'duration_minutes'=>$duration,'buffer_minutes'=>$buffer,'active'=>$active]);},true);Helpers::json(['success'=>true,'message'=>'خدمت ذخیره شد.']);}
++ if($action==='save'){$id=filter_var($data['id']??null,FILTER_VALIDATE_INT)?:null;$name=trim((string)($data['name']??''));$pricingMode=(string)($data['pricing_mode']??'fixed');if(!in_array($pricingMode,['fixed','call'],true))throw new RuntimeException('نوع قیمت‌گذاری معتبر نیست.');$price=$pricingMode==='call'?0:filter_var($data['price_toman']??null,FILTER_VALIDATE_INT);$deposit=$pricingMode==='call'?0:(($data['deposit_percent']??'')===''?null:filter_var($data['deposit_percent'],FILTER_VALIDATE_INT));$duration=filter_var($data['duration_minutes']??null,FILTER_VALIDATE_INT);$buffer=filter_var($data['buffer_minutes']??null,FILTER_VALIDATE_INT);$description=mb_substr(trim((string)($data['description']??'')),0,1000);$active=!empty($data['active'])?1:0;$allowedRanges=normalizeAllowedTimeRanges($data['time_restriction_enabled']??null,$data['allowed_time_ranges']??null);if(mb_strlen($name)<2||mb_strlen($name)>100)throw new RuntimeException('نام خدمت معتبر نیست.');if($price===false||$price<0)throw new RuntimeException('قیمت معتبر نیست.');if($deposit!==null&&($deposit===false||$deposit<0||$deposit>100))throw new RuntimeException('درصد بیعانه معتبر نیست.');if($duration===false||$duration<5||$duration>720||$buffer===false||$buffer<0||$buffer>180)throw new RuntimeException('مدت یا زمان بافر معتبر نیست.');Database::transaction(function(PDO$pdo)use(&$id,$name,$price,$pricingMode,$deposit,$duration,$buffer,$description,$active,$allowedRanges):void{$now=date('Y-m-d H:i:s');$old=null;if($id){$q=$pdo->prepare('SELECT * FROM services WHERE id=:id AND deleted_at IS NULL');$q->execute(['id'=>$id]);$old=$q->fetch();if(!$old)throw new RuntimeException('خدمت پیدا نشد.');$stmt=$pdo->prepare('UPDATE services SET name=:name,price_toman=:price,pricing_mode=:pricingMode,deposit_percent=:deposit,duration_minutes=:duration,buffer_minutes=:buffer,description=:description,active=:active,allowed_time_ranges=:allowedRanges,updated_at=:now WHERE id=:id');$stmt->bindValue(':allowedRanges',$allowedRanges,PDO::PARAM_STR);$stmt->execute(compact('name','price','pricingMode','deposit','duration','buffer','description','active','now','id'));}else{$stmt=$pdo->prepare('INSERT INTO services(name,price_toman,pricing_mode,deposit_percent,duration_minutes,buffer_minutes,description,active,allowed_time_ranges,created_at,updated_at)VALUES(:name,:price,:pricingMode,:deposit,:duration,:buffer,:description,:active,:allowedRanges,:now,:now)');$stmt->bindValue(':allowedRanges',$allowedRanges,PDO::PARAM_STR);$stmt->execute(compact('name','price','pricingMode','deposit','duration','buffer','description','active','now'));$id=(int)$pdo->lastInsertId();}Audit::log($old?'update':'create','service',$id,$old?:null,['name'=>$name,'pricing_mode'=>$pricingMode,'price_toman'=>$price,'duration_minutes'=>$duration,'buffer_minutes'=>$buffer,'allowed_time_ranges'=>$allowedRanges,'active'=>$active]);},true);Helpers::json(['success'=>true,'message'=>'خدمت ذخیره شد.','allowed_time_ranges'=>$allowedRanges===null?[]:json_decode($allowedRanges,true)]);}
+  if($action==='delete'){$id=filter_var($data['id']??null,FILTER_VALIDATE_INT);if(!$id)throw new RuntimeException('شناسه معتبر نیست.');$stmt=Database::connection()->prepare('SELECT * FROM services WHERE id=:id AND deleted_at IS NULL');$stmt->execute(['id'=>$id]);$old=$stmt->fetch();if(!$old)throw new RuntimeException('خدمت پیدا نشد.');Database::connection()->prepare('UPDATE services SET active=0,deleted_at=:now,updated_at=:now WHERE id=:id')->execute(['now'=>date('Y-m-d H:i:s'),'id'=>$id]);Audit::log('soft_delete','service',(int)$id,$old,['active'=>0]);Helpers::json(['success'=>true,'message'=>'خدمت غیرفعال و به‌صورت منطقی حذف شد.']);}
+  throw new RuntimeException('عملیات معتبر نیست.');
+ }catch(Throwable$e){if(!(($e instanceof RuntimeException && !($e instanceof \PDOException))))Security::event('catalog_error','critical',(string)Auth::id(),['type'=>$e::class]);Helpers::json(['success'=>false,'message'=>($e instanceof RuntimeException && !($e instanceof \PDOException))?$e->getMessage():'ذخیره خدمت انجام نشد.'],($e instanceof RuntimeException && !($e instanceof \PDOException))?422:500);}
++
++/**
++ * Validates the submitted daily time restrictions and returns the JSON string to
++ * store, or NULL when the service has no restriction (uses all working hours).
++ */
++function normalizeAllowedTimeRanges(mixed $enabled, mixed $ranges): ?string
++{
++ $restricted=filter_var($enabled===null?($ranges!==null&&$ranges!==''&&$ranges!==[]):$enabled,FILTER_VALIDATE_BOOLEAN);
++ if($ranges===null||$ranges===''||$ranges===[]){if($restricted)throw new RuntimeException('حداقل یک بازه ساعتی برای خدمت محدودشده وارد کنید.');return null;}
++ if(!is_array($ranges))throw new RuntimeException('بازه‌های ساعتی باید به‌صورت فهرست ارسال شوند.');
++ if(!$restricted)throw new RuntimeException('برای ذخیره بازه ساعتی، گزینه «محدود به ساعات خاص» را فعال کنید.');
++ $clean=[];
++ foreach($ranges as $range){if(!is_array($range))throw new RuntimeException('بازه ساعتی معتبر نیست.');$start=Helpers::enNumber(trim((string)($range['start']??'')));$end=Helpers::enNumber(trim((string)($range['end']??'')));if($start===''&&$end==='')continue;$clean[]=['start'=>$start,'end'=>$end];}
++ if($clean===[])throw new RuntimeException('حداقل یک بازه ساعتی کامل (شروع و پایان) وارد کنید.');
++ $windows=ScheduleRules::normalizeTimeRanges($clean);
++ if($windows===[])throw new RuntimeException('بازه ساعتی معتبری ثبت نشد.');
++ return (string)json_encode($windows,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
++}
+diff -ru a/admin/assets/admin-enhancements.css b/admin/assets/admin-enhancements.css
+--- a/admin/assets/admin-enhancements.css	2026-09-11 00:00:00.000000000 +0000
++++ b/admin/assets/admin-enhancements.css	2026-10-09 21:28:07.301626372 +0000
+@@ -13,3 +13,22 @@
+ .location-admin-grid{display:grid;grid-template-columns:minmax(280px,.8fr) minmax(360px,1.2fr);gap:14px;align-items:start}.location-map-upload{display:grid;gap:10px;padding:13px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2)}.location-map-preview{position:relative;min-height:210px;display:grid;place-items:center;overflow:hidden;border:1px dashed var(--border);border-radius:13px;background:var(--surface)}.location-map-preview img{width:100%;height:230px;object-fit:cover}.location-map-preview span{padding:20px;color:var(--muted);font-size:9px;text-align:center}.location-map-upload>small{color:var(--muted);font-size:8px}.location-settings-form{margin:0}.navigation-app-checks{display:grid;grid-template-columns:repeat(3,minmax(90px,1fr));gap:7px}.navigation-app-checks label{min-height:42px;display:flex;align-items:center;gap:7px;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);cursor:pointer}.navigation-app-checks input{width:17px;height:17px;accent-color:var(--primary)}.navigation-app-checks span{color:var(--text);font-size:9px;font-weight:750}.auto-confirm-label{display:inline-flex;margin-top:5px;padding:3px 7px;border-radius:999px;color:#286747;background:#e6f6ec;font-weight:750}
+ .backup-action-dialog{width:min(430px,calc(100% - 28px));padding:0;border:1px solid var(--border);border-radius:18px;color:var(--text);background:var(--surface);box-shadow:0 24px 70px rgba(23,16,39,.28)}.backup-action-dialog::backdrop{background:rgba(23,16,39,.52);backdrop-filter:blur(4px)}.backup-action-dialog form{padding:22px;display:grid;gap:12px}.backup-action-dialog .dialog-symbol{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;color:var(--primary-dark);background:var(--surface-hover)}.backup-action-dialog .dialog-symbol svg{width:22px}.backup-action-dialog h2{margin:0;font-size:15px}.backup-action-dialog p{margin:0;color:var(--muted);font-size:9px;line-height:1.9}.backup-action-dialog label{display:grid;gap:5px;color:var(--muted);font-size:9px;font-weight:700}.backup-action-dialog input{width:100%;height:43px;padding:0 11px;border:1px solid var(--border);border-radius:10px;color:var(--text);background:var(--surface-2);font-size:14px}.backup-action-dialog .dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.backup-action-dialog .dialog-actions button{min-height:42px}
+ @media(max-width:760px){.location-admin-grid{grid-template-columns:1fr}.navigation-app-checks{grid-template-columns:repeat(2,minmax(0,1fr))}.location-map-preview img{height:200px}.branding-assets-grid{grid-template-columns:1fr;padding:12px}.branding-asset-form{grid-template-columns:82px minmax(0,1fr);padding:11px}.branding-preview{width:82px;height:82px}.retention-stats{grid-template-columns:1fr 1fr;padding:12px}.backup-item{grid-template-columns:1fr auto}.backup-actions{grid-column:1/-1}.backup-actions>*{flex:1;min-height:39px}.backup-upload-form{grid-template-columns:1fr}.backup-upload-form>strong,.backup-upload-form>p{grid-column:auto}.backup-upload-form input{font-size:14px}.verified-preview{margin-inline:12px}}
++
++/* Service catalog: duration presets + per-service daily time restriction */
++.field-note{margin:0;color:var(--muted);font-size:9px;line-height:1.9}
++.time-restriction-box{padding:12px;border:1px solid var(--border);border-radius:13px;background:var(--surface-2);display:grid;gap:10px}
++.checkbox-row{display:flex;align-items:flex-start;gap:9px;cursor:pointer}
++.checkbox-row input[type=checkbox]{flex:0 0 auto;width:19px;height:19px;margin:1px 0 0;accent-color:var(--primary);cursor:pointer}
++.checkbox-row strong{display:block;color:var(--text);font-size:10px;font-weight:800}
++.checkbox-row small{display:block;margin-top:3px;color:var(--muted);font-size:8.5px;line-height:1.8}
++.time-range-list{display:grid;gap:9px}
++.time-range-row{display:flex;align-items:flex-end;justify-content:space-between;gap:9px;padding:10px;border:1px solid var(--border);border-radius:11px;background:var(--surface)}
++.time-range-inputs{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
++.time-range-label{flex:0 0 auto;color:var(--muted);font-size:8.5px;font-weight:800}
++.time-range-inputs input[type=time]{min-height:40px;padding:0 9px;border:1px solid var(--border);border-radius:10px;color:var(--text);background:var(--surface-2);font:inherit;font-size:13px;text-align:center}
++.time-range-inputs input[type=time]:focus{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 14%,transparent);outline:0}
++.time-range-sep{color:var(--muted);font-size:9px;font-weight:700}
++.remove-range{flex:0 0 auto}
++.time-range-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
++.time-range-actions small{color:var(--muted);font-size:8px;line-height:1.8}
++@media(max-width:600px){.time-range-row{flex-direction:column;align-items:stretch}.remove-range{min-height:38px}.time-range-inputs{justify-content:space-between}.time-range-inputs input[type=time]{flex:1 1 96px;min-width:0;font-size:16px}}
+diff -ru a/admin/assets/catalog.js b/admin/assets/catalog.js
+--- a/admin/assets/catalog.js	2026-09-11 00:00:00.000000000 +0000
++++ b/admin/assets/catalog.js	2026-10-09 21:44:11.105626372 +0000
+@@ -8,19 +8,72 @@
+   const close = () => { modal.hidden = true; };
+   document.querySelectorAll("[data-close-modal]").forEach(element => element.addEventListener("click", close));
+ 
++  // Ready-made durations; "custom" keeps any other value the service already has.
++  const DURATION_PRESETS = [
++    { value:30, label:"۳۰ دقیقه (نیم‌ساعت)" },
++    { value:60, label:"۶۰ دقیقه (یک ساعت)" },
++    { value:90, label:"۹۰ دقیقه (یک و نیم ساعت)" },
++    { value:120, label:"۱۲۰ دقیقه (دو ساعت)" },
++  ];
++  const MAX_TIME_RANGES = 6;
++  const fa = value => String(value ?? "").replace(/\d/g, digit => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
++  const isClock = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value ?? "").trim());
++  const toMinutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
++
++  function durationOptions(minutes) {
++    const current = Number(minutes) > 0 ? Number(minutes) : 60;
++    const known = DURATION_PRESETS.some(preset => preset.value === current);
++    const options = DURATION_PRESETS.map(preset => `<option value="${preset.value}" ${current === preset.value ? "selected" : ""}>${preset.label}</option>`);
++    options.push(`<option value="custom" ${known ? "" : "selected"}>مدت دلخواه…</option>`);
++    return options.join("");
++  }
++
++  function rangeRow(range = {}, index = 0) {
++    return `
++      <div class="time-range-row" data-range-row>
++        <div class="time-range-inputs">
++          <span class="time-range-label">بازه ${fa(index + 1)}</span>
++          <input type="time" class="range-start" name="range_start[]" step="900" dir="ltr" value="${esc(range.start || "")}" aria-label="ساعت شروع بازه ${fa(index + 1)}">
++          <span class="time-range-sep">تا</span>
++          <input type="time" class="range-end" name="range_end[]" step="900" dir="ltr" value="${esc(range.end || "")}" aria-label="ساعت پایان بازه ${fa(index + 1)}">
++        </div>
++        <button class="mini-button danger remove-range" type="button" data-remove-range>حذف بازه</button>
++      </div>`;
++  }
++
+   function open(item = {}) {
+     const pricingMode = item.pricing_mode === "call" ? "call" : "fixed";
++    const ranges = Array.isArray(item.allowed_time_ranges) ? item.allowed_time_ranges.filter(range => range && range.start && range.end) : [];
++    const restricted = ranges.length > 0;
+     content.innerHTML = `
+       <h2 class="modal-title">${item.id ? "ویرایش خدمت" : "افزودن خدمت"}</h2>
+-      <p class="modal-subtitle">خدمت می‌تواند قیمت ثابت داشته باشد یا با برچسب «برای هماهنگی تماس بگیرید» بدون بیعانه نمایش داده شود.</p>
++      <p class="modal-subtitle">خدمت می‌تواند قیمت ثابت داشته باشد یا با برچسب «برای هماهنگی تماس بگیرید» بدون بیعانه نمایش داده شود. مدت خدمت و محدودیت ساعتی، ساعت‌های آزاد فرم رزرو را می‌سازند.</p>
+       <form id="catalogForm" class="form-grid">
+         <input type="hidden" name="id" value="${item.id || ""}">
+         <div class="form-field wide"><label>نام خدمت</label><input name="name" required maxlength="100" value="${esc(item.name || "")}"></div>
+         <div class="form-field"><label>نوع قیمت‌گذاری</label><select name="pricing_mode" id="servicePricingMode"><option value="fixed" ${pricingMode === "fixed" ? "selected" : ""}>قیمت ثابت</option><option value="call" ${pricingMode === "call" ? "selected" : ""}>برای هماهنگی تماس بگیرید</option></select></div>
+         <div class="form-field" id="servicePriceField"><label>قیمت (تومان)</label><input name="price_toman" type="number" min="0" value="${item.price_toman ?? ""}"></div>
+         <div class="form-field" id="serviceDepositField"><label>درصد بیعانه</label><input name="deposit_percent" type="number" min="0" max="100" placeholder="خالی = پیش‌فرض" value="${item.deposit_percent ?? ""}"></div>
+-        <div class="form-field"><label>مدت خدمت (دقیقه)</label><input name="duration_minutes" type="number" min="5" max="720" step="5" required value="${item.duration_minutes || 40}"></div>
+-        <div class="form-field"><label>بافر بعد از نوبت</label><input name="buffer_minutes" type="number" min="0" max="180" step="5" value="${item.buffer_minutes || 0}"></div>
++        <div class="form-field"><label for="serviceDurationPreset">مدت خدمت</label><select id="serviceDurationPreset">${durationOptions(item.duration_minutes)}</select></div>
++        <div class="form-field" id="serviceDurationCustomField"><label for="serviceDurationCustom">مدت دلخواه (دقیقه)</label><input id="serviceDurationCustom" name="duration_minutes" type="number" min="5" max="720" step="5" required value="${item.duration_minutes || 60}"></div>
++        <div class="form-field"><label>بافر بعد از نوبت (دقیقه)</label><input name="buffer_minutes" type="number" min="0" max="180" step="5" value="${item.buffer_minutes || 0}"></div>
++        <div class="form-field wide"><p class="field-note" id="serviceDurationNote"></p></div>
++        <div class="form-field wide">
++          <div class="time-restriction-box">
++            <label class="checkbox-row" for="serviceTimeRestricted">
++              <input id="serviceTimeRestricted" name="time_restriction_enabled" type="checkbox" value="1" ${restricted ? "checked" : ""}>
++              <span><strong>این خدمت محدود به ساعات خاصی است</strong><small>اگر فعال نشود، خدمت در تمام ساعات کاری قابل رزرو است.</small></span>
++            </label>
++            <div id="serviceTimeRanges" class="time-range-list" ${restricted ? "" : "hidden"}>
++              <div id="timeRangeRows"></div>
++              <div class="time-range-actions">
++                <button class="mini-button" id="addTimeRange" type="button">افزودن بازه ساعتی</button>
++                <small>حداکثر ${fa(MAX_TIME_RANGES)} بازه؛ ساعت شروع باید قبل از ساعت پایان باشد (فرمت HH:MM).</small>
++              </div>
++              <p class="field-note" id="timeRangePreview"></p>
++            </div>
++          </div>
++        </div>
+         <div class="form-field wide"><label>توضیحات</label><textarea name="description" maxlength="1000">${esc(item.description || "")}</textarea></div>
+         <div class="form-field"><label>وضعیت</label><select name="active"><option value="1" ${item.active === 0 ? "" : "selected"}>فعال</option><option value="0" ${item.active === 0 ? "selected" : ""}>غیرفعال</option></select></div>
+         <div class="form-field wide"><button class="form-submit" type="submit">ذخیره خدمت</button></div>
+@@ -41,13 +94,98 @@
+     };
+     mode.addEventListener("change", syncPricing);
+     syncPricing();
++
++    // --- duration: ready-made presets plus manual entry ---------------------
++    const preset = document.getElementById("serviceDurationPreset");
++    const durationCustomField = document.getElementById("serviceDurationCustomField");
++    const durationInput = document.getElementById("serviceDurationCustom");
++    const durationNote = document.getElementById("serviceDurationNote");
++    const syncDuration = () => {
++      durationCustomField.hidden = preset.value !== "custom";
++      const minutes = Number(durationInput.value) || 0;
++      const label = minutes >= 60 && minutes % 60 === 0 ? `${fa(minutes / 60)} ساعت` : `${fa(minutes)} دقیقه`;
++      durationNote.textContent = minutes > 0
++        ? `هر نوبت ${label} طول می‌کشد؛ اگر محدودیت ساعتی فعال شود، ساعت‌های آزاد با گام ${fa(minutes)} دقیقه ساخته می‌شوند و در غیر این صورت با گام تعریف‌شده در شیفت کاری (به‌علاوه بافر خدمت).`
++        : "مدت خدمت باید بین ۵ تا ۷۲۰ دقیقه باشد.";
++    };
++    preset.addEventListener("change", () => {
++      if (preset.value !== "custom") durationInput.value = preset.value;
++      syncDuration();
++    });
++    durationInput.addEventListener("input", () => {
++      const match = DURATION_PRESETS.find(entry => entry.value === Number(durationInput.value));
++      preset.value = match ? String(match.value) : "custom";
++      syncDuration();
++    });
++    syncDuration();
++
++    // --- per-service daily time restriction ---------------------------------
++    const restrictedToggle = document.getElementById("serviceTimeRestricted");
++    const rangeBox = document.getElementById("serviceTimeRanges");
++    const rowsWrap = document.getElementById("timeRangeRows");
++    const addButton = document.getElementById("addTimeRange");
++    const preview = document.getElementById("timeRangePreview");
++    const rowCount = () => rowsWrap.querySelectorAll("[data-range-row]").length;
++    const renumber = () => {
++      rowsWrap.querySelectorAll("[data-range-row]").forEach((row, index) => {
++        row.querySelector(".time-range-label").textContent = `بازه ${fa(index + 1)}`;
++        row.querySelector(".range-start").setAttribute("aria-label", `ساعت شروع بازه ${fa(index + 1)}`);
++        row.querySelector(".range-end").setAttribute("aria-label", `ساعت پایان بازه ${fa(index + 1)}`);
++      });
++      addButton.disabled = rowCount() >= MAX_TIME_RANGES;
++    };
++    const collectRanges = () => [...rowsWrap.querySelectorAll("[data-range-row]")].map(row => ({
++      start: row.querySelector(".range-start").value.trim(),
++      end: row.querySelector(".range-end").value.trim(),
++    }));
++    const syncRanges = () => {
++      const valid = collectRanges().filter(range => isClock(range.start) && isClock(range.end) && toMinutes(range.start) < toMinutes(range.end));
++      preview.textContent = !restrictedToggle.checked ? "" : (valid.length
++        ? `این خدمت فقط بین ${valid.map(range => `${range.start} تا ${range.end}`).join(" و ")} قابل رزرو است و بقیه ساعت‌های کاری بسته نمایش داده می‌شوند.`
++        : "هنوز بازه معتبری وارد نشده است؛ ساعت شروع باید قبل از ساعت پایان باشد.");
++    };
++    const addRow = (range = {}) => {
++      if (rowCount() >= MAX_TIME_RANGES) { toast(`حداکثر ${fa(MAX_TIME_RANGES)} بازه ساعتی مجاز است.`, "error"); return null; }
++      rowsWrap.insertAdjacentHTML("beforeend", rangeRow(range, rowCount()));
++      const row = rowsWrap.lastElementChild;
++      row.querySelector("[data-remove-range]").addEventListener("click", () => { row.remove(); renumber(); syncRanges(); });
++      row.querySelectorAll("input[type=time]").forEach(input => input.addEventListener("change", syncRanges));
++      renumber();
++      syncRanges();
++      return row;
++    };
++    const syncRestriction = () => {
++      rangeBox.hidden = !restrictedToggle.checked;
++      if (restrictedToggle.checked && !rowCount()) addRow({ start:"10:00", end:"14:00" });
++      syncRanges();
++    };
++    restrictedToggle.addEventListener("change", syncRestriction);
++    addButton.addEventListener("click", () => addRow());
++    ranges.forEach(range => addRow(range));
++    syncRestriction();
++
+     form.addEventListener("submit", async event => {
+       event.preventDefault();
+       const button = event.currentTarget.querySelector("button[type=submit]");
+       const values = Object.fromEntries(new FormData(event.currentTarget).entries());
++      const rawRanges = collectRanges();
++      if (restrictedToggle.checked) {
++        if (!rawRanges.length) { toast("حداقل یک بازه ساعتی وارد کنید.", "error"); return; }
++        if (rawRanges.some(range => !range.start || !range.end)) { toast("ساعت شروع و پایان هر بازه را کامل وارد کنید.", "error"); return; }
++        if (rawRanges.some(range => !isClock(range.start) || !isClock(range.end))) { toast("ساعت شروع و پایان هر بازه باید با فرمت HH:MM و معتبر باشد.", "error"); return; }
++        if (rawRanges.some(range => toMinutes(range.start) >= toMinutes(range.end))) { toast("ساعت شروع باید قبل از ساعت پایان باشد.", "error"); return; }
++      }
++      const payload = {
++        action: "save",
++        ...values,
++        time_restriction_enabled: restrictedToggle.checked ? 1 : 0,
++        allowed_time_ranges: restrictedToggle.checked ? rawRanges : [],
++      };
++      delete payload["range_start[]"];
++      delete payload["range_end[]"];
+       button.disabled = true;
+       try {
+-        const result = await request("/admin/api/catalog.php", { method:"POST", body:JSON.stringify({ action:"save", ...values }) });
++        const result = await request("/admin/api/catalog.php", { method:"POST", body:JSON.stringify(payload) });
+         toast(result.message);
+         setTimeout(() => location.reload(), 400);
+       } catch (error) {
+diff -ru a/admin/catalog.php b/admin/catalog.php
+--- a/admin/catalog.php	2026-09-11 00:00:00.000000000 +0000
++++ b/admin/catalog.php	2026-10-09 21:26:10.153626372 +0000
+@@ -1,6 +1,7 @@
+ <?php
+ declare(strict_types=1);require dirname(__DIR__).'/app/bootstrap.php';
+-use App\Auth;use App\Database;use App\Helpers;
+-Auth::requirePermission('services.manage');$activePage='catalog';$pageTitle='خدمات';$pageSubtitle='مدیریت قیمت، مدت و خدمات قابل رزرو';$services=Database::connection()->query("SELECT id,name,price_toman,pricing_mode,deposit_percent,duration_minutes,buffer_minutes,description,active FROM services WHERE deleted_at IS NULL ORDER BY id DESC")->fetchAll();
++use App\Auth;use App\Database;use App\Helpers;use App\ScheduleRules;
++Auth::requirePermission('services.manage');$activePage='catalog';$pageTitle='خدمات';$pageSubtitle='مدیریت قیمت، مدت و خدمات قابل رزرو';$services=Database::connection()->query("SELECT id,name,price_toman,pricing_mode,deposit_percent,duration_minutes,buffer_minutes,allowed_time_ranges,description,active FROM services WHERE deleted_at IS NULL ORDER BY id DESC")->fetchAll();
++foreach($services as&$service){$service['allowed_time_ranges']=ScheduleRules::normalizeTimeRanges($service['allowed_time_ranges']??null);}unset($service);
+ ?>
+-<!doctype html><html lang="fa" dir="rtl" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="app-base" content="<?=Helpers::e(app_base_path())?>"><meta name="csrf-token" content="<?=Helpers::e(Helpers::csrfToken())?>"><title>مدیریت خدمات</title><link rel="icon" href="<?=Helpers::e(brand_favicon_url())?>"><link rel="stylesheet" href="<?= app_url('/admin/assets/admin.css?v=3.5.0') ?>"><link rel="stylesheet" href="<?=app_url('/admin/assets/admin-enhancements.css?v=1.2.0')?>"></head><body class="admin-body" data-page="catalog"><?php require __DIR__.'/partials/sidebar.php';?><div class="admin-main"><?php require __DIR__.'/partials/topbar.php';?><main class="dashboard-content"><section id="services" class="panel"><div class="panel-heading"><div><span class="heading-icon pink"><?=sideIcon('scissors')?></span><span><h2>خدمات قابل رزرو</h2><p>قیمت، مدت، بافر و بیعانه مستقیماً در ظرفیت‌سنجی امن استفاده می‌شوند.</p></span></div><button id="newService" class="form-submit" type="button">افزودن خدمت</button></div><div class="table-wrap"><?php if(!$services):?><div class="page-empty"><strong>هنوز خدمتی ثبت نشده است.</strong><span>برای فعال‌شدن فرم رزرو، حداقل یک خدمت بسازید.</span></div><?php else:?><table class="admin-table responsive-table"><thead><tr><th>نام خدمت</th><th>قیمت</th><th>مدت و بافر</th><th>بیعانه</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody><?php foreach($services as$service):?><tr><td data-label="خدمت"><strong><?=Helpers::e($service['name'])?></strong></td><td data-label="قیمت"><?php if($service['pricing_mode']==='call'):?><span class="status-badge status-pending_review">برای هماهنگی تماس بگیرید</span><?php else:?><?=Helpers::money((int)$service['price_toman'])?><?php endif;?></td><td data-label="مدت"><?=Helpers::faNumber((int)$service['duration_minutes'])?> دقیقه <small>+ <?=Helpers::faNumber((int)$service['buffer_minutes'])?> دقیقه بافر</small></td><td data-label="بیعانه"><?=$service['deposit_percent']===null?'پیش‌فرض سیستم':Helpers::faNumber((int)$service['deposit_percent']).'٪'?></td><td data-label="وضعیت"><span class="status-badge <?=$service['active']?'status-confirmed':'status-cancelled'?>"><?=$service['active']?'فعال':'غیرفعال'?></span></td><td data-label="عملیات"><div class="inline-actions"><button class="mini-button edit-service" type="button" data-item='<?=Helpers::e(json_encode($service,JSON_UNESCAPED_UNICODE))?>'>ویرایش</button><button class="mini-button danger delete-item" data-id="<?=(int)$service['id']?>" type="button">حذف منطقی</button></div></td></tr><?php endforeach;?></tbody></table><?php endif;?></div></section></main></div><div id="toast" class="admin-toast" role="status" aria-live="polite" aria-atomic="true"></div><div id="actionModal" class="modal-shell" hidden><div class="modal-backdrop" data-close-modal></div><section class="admin-modal" role="dialog" aria-modal="true"><button class="modal-close" data-close-modal type="button" aria-label="بستن"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button><div id="modalContent"></div></section></div><script src="<?= app_url('/admin/assets/admin.js?v=3.5.0') ?>" defer></script><script src="<?= app_url('/admin/assets/catalog.js?v=3.8.0') ?>" defer></script></body></html>
++<!doctype html><html lang="fa" dir="rtl" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="app-base" content="<?=Helpers::e(app_base_path())?>"><meta name="csrf-token" content="<?=Helpers::e(Helpers::csrfToken())?>"><title>مدیریت خدمات</title><link rel="icon" href="<?=Helpers::e(brand_favicon_url())?>"><link rel="stylesheet" href="<?= app_url('/admin/assets/admin.css?v=3.5.0') ?>"><link rel="stylesheet" href="<?=app_url('/admin/assets/admin-enhancements.css?v=1.3.0')?>"></head><body class="admin-body" data-page="catalog"><?php require __DIR__.'/partials/sidebar.php';?><div class="admin-main"><?php require __DIR__.'/partials/topbar.php';?><main class="dashboard-content"><section id="services" class="panel"><div class="panel-heading"><div><span class="heading-icon pink"><?=sideIcon('scissors')?></span><span><h2>خدمات قابل رزرو</h2><p>قیمت، مدت، بافر، بیعانه و محدودیت ساعتی مستقیماً در ظرفیت‌سنجی امن استفاده می‌شوند.</p></span></div><button id="newService" class="form-submit" type="button">افزودن خدمت</button></div><div class="table-wrap"><?php if(!$services):?><div class="page-empty"><strong>هنوز خدمتی ثبت نشده است.</strong><span>برای فعال‌شدن فرم رزرو، حداقل یک خدمت بسازید.</span></div><?php else:?><table class="admin-table responsive-table"><thead><tr><th>نام خدمت</th><th>قیمت</th><th>مدت و بافر</th><th>ساعت‌های مجاز</th><th>بیعانه</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody><?php foreach($services as$service):?><tr><td data-label="خدمت"><strong><?=Helpers::e($service['name'])?></strong></td><td data-label="قیمت"><?php if($service['pricing_mode']==='call'):?><span class="status-badge status-pending_review">برای هماهنگی تماس بگیرید</span><?php else:?><?=Helpers::money((int)$service['price_toman'])?><?php endif;?></td><td data-label="مدت"><?=Helpers::faNumber((int)$service['duration_minutes'])?> دقیقه <small>+ <?=Helpers::faNumber((int)$service['buffer_minutes'])?> دقیقه بافر</small></td><td data-label="ساعت مجاز"><?php if($service['allowed_time_ranges']):?><span class="status-badge status-confirmed" title="این خدمت فقط در این بازه‌ها قابل رزرو است"><?=Helpers::e(ScheduleRules::formatTimeRanges($service['allowed_time_ranges']))?></span><?php else:?><span class="muted-value">تمام ساعات کاری</span><?php endif;?></td><td data-label="بیعانه"><?=$service['deposit_percent']===null?'پیش‌فرض سیستم':Helpers::faNumber((int)$service['deposit_percent']).'٪'?></td><td data-label="وضعیت"><span class="status-badge <?=$service['active']?'status-confirmed':'status-cancelled'?>"><?=$service['active']?'فعال':'غیرفعال'?></span></td><td data-label="عملیات"><div class="inline-actions"><button class="mini-button edit-service" type="button" data-item='<?=Helpers::e(json_encode($service,JSON_UNESCAPED_UNICODE))?>'>ویرایش</button><button class="mini-button danger delete-item" data-id="<?=(int)$service['id']?>" type="button">حذف منطقی</button></div></td></tr><?php endforeach;?></tbody></table><?php endif;?></div></section></main></div><div id="toast" class="admin-toast" role="status" aria-live="polite" aria-atomic="true"></div><div id="actionModal" class="modal-shell" hidden><div class="modal-backdrop" data-close-modal></div><section class="admin-modal" role="dialog" aria-modal="true"><button class="modal-close" data-close-modal type="button" aria-label="بستن"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button><div id="modalContent"></div></section></div><script src="<?= app_url('/admin/assets/admin.js?v=3.5.0') ?>" defer></script><script src="<?= app_url('/admin/assets/catalog.js?v=4.0.0') ?>" defer></script></body></html>
+diff -ru a/api/config.php b/api/config.php
+--- a/api/config.php	2026-09-11 00:00:00.000000000 +0000
++++ b/api/config.php	2026-10-09 21:28:23.565626372 +0000
+@@ -9,12 +9,13 @@
+ use App\RateLimitException;
+ use App\RateLimiter;
+ use App\Security;
++use App\ScheduleRules;
+ use App\Settings;
+ 
+ if(($_SERVER['REQUEST_METHOD']??'GET')!=='GET')Helpers::json(['success'=>false,'message'=>'روش درخواست معتبر نیست.'],405);
+ try{RateLimiter::enforce('booking_config','ip:'.Security::clientIp(),120,300,120);}catch(RateLimitException$e){header('Retry-After: '.$e->retryAfter);Helpers::json(['success'=>false,'message'=>$e->getMessage()],429);}
+ $availability=new AvailabilityService(Database::connection());$services=$availability->getActiveServices();
+-foreach($services as&$service){$service['pricing_mode']=($service['pricing_mode']??'fixed')==='call'?'call':'fixed';$percent=$service['pricing_mode']==='call'?0:($service['deposit_percent']===null?(int)Settings::get('default_deposit_percent',0):(int)$service['deposit_percent']);$service['id']=(int)$service['id'];$service['price_toman']=$service['pricing_mode']==='call'?0:(int)$service['price_toman'];$service['price_label']=$service['pricing_mode']==='call'?'برای هماهنگی تماس بگیرید':null;$service['duration_minutes']=(int)$service['duration_minutes'];$service['buffer_minutes']=(int)$service['buffer_minutes'];$service['deposit_percent']=$percent;$service['deposit_toman']=(int)round($service['price_toman']*$percent/100);}unset($service);
++foreach($services as&$service){$ranges=$service['allowed_time_ranges']??[];$service['allowed_time_ranges']=$ranges;$service['allowed_time_ranges_label']=$ranges===[]?null:\App\ScheduleRules::formatTimeRanges($ranges);$service['duration_label']=serviceDurationLabel((int)$service['duration_minutes']);$service['time_note']=serviceTimeNote((int)$service['duration_minutes'],(int)$service['buffer_minutes'],$ranges);$service['pricing_mode']=($service['pricing_mode']??'fixed')==='call'?'call':'fixed';$percent=$service['pricing_mode']==='call'?0:($service['deposit_percent']===null?(int)Settings::get('default_deposit_percent',0):(int)$service['deposit_percent']);$service['id']=(int)$service['id'];$service['price_toman']=$service['pricing_mode']==='call'?0:(int)$service['price_toman'];$service['price_label']=$service['pricing_mode']==='call'?'برای هماهنگی تماس بگیرید':null;$service['duration_minutes']=(int)$service['duration_minutes'];$service['buffer_minutes']=(int)$service['buffer_minutes'];$service['deposit_percent']=$percent;$service['deposit_toman']=(int)round($service['price_toman']*$percent/100);}unset($service);
+ $dates=[];$today=Helpers::now()->setTime(0,0);$publicBookingDays=max(3,min(10,(int)Settings::get('public_booking_days',3)));
+ for($i=0;$i<$publicBookingDays;$i++){$date=$today->modify('+'.$i.' days')->format('Y-m-d');$weekday=Jalali::weekdayFromIso($date);$label=match($i){0=>'امروز',1=>'فردا',2=>'پس‌فردا',default=>$weekday};$dates[]=['iso'=>$date,'label'=>$label,'weekday'=>$weekday,'jalali'=>Jalali::formatIso($date)];}
+ $instagram=trim((string)Settings::get('instagram_url',''));if(!filter_var($instagram,FILTER_VALIDATE_URL)||strtolower((string)parse_url($instagram,PHP_URL_SCHEME))!=='https')$instagram='';
+@@ -22,3 +23,21 @@
+ $cardLogoPath=trim(str_replace('\\','/',(string)Settings::get('card_logo_path','')));$cardLogoUrl='';if(preg_match('~\Aassets/uploads/card-logo-[a-f0-9]{32}\.(?:png|jpg|webp)\z~D',$cardLogoPath)&&is_file(dirname(__DIR__).'/'.$cardLogoPath))$cardLogoUrl=app_url('/'.$cardLogoPath);
+ $brandName=trim((string)Settings::get('brand_name','امیر'))?:'امیر';
+ Helpers::json(['success'=>true,'csrf_token'=>Helpers::csrfToken(),'brand'=>['name'=>$brandName,'subtitle'=>(string)Settings::get('brand_subtitle',''),'instagram_url'=>$instagram],'payment'=>['card_transfer'=>['enabled'=>strlen($card)===16&&trim((string)Settings::get('card_holder',''))!=='','card_number'=>$card,'card_holder'=>(string)Settings::get('card_holder',''),'card_label'=>(string)Settings::get('card_label','کارت‌بانکی'),'logo_url'=>$cardLogoUrl],'bale_pay'=>['enabled'=>$baleEnabled]],'dates'=>$dates,'services'=>$services]);
++
++/** "۳۰ دقیقه" / "۲ ساعت و ۳۰ دقیقه" — short Persian duration label for the service card. */
++function serviceDurationLabel(int $minutes): string
++{
++    $minutes=max(0,$minutes);$hours=intdiv($minutes,60);$rest=$minutes%60;
++    if($hours===0)return Helpers::faNumber($minutes).' دقیقه';
++    if($rest===0)return Helpers::faNumber($hours).' ساعت';
++    return Helpers::faNumber($hours).' ساعت و '.Helpers::faNumber($rest).' دقیقه';
++}
++
++/** One-line Persian hint about slot rhythm and the service's own allowed hours. */
++function serviceTimeNote(int $duration,int $buffer,array $ranges): string
++{
++    $parts=[];
++    $parts[]=$duration>0?'هر نوبت '.serviceDurationLabel($duration).($buffer>0?' به‌علاوه '.Helpers::faNumber($buffer).' دقیقه فاصله تا نوبت بعدی':''):'';
++    $parts[]=$ranges!==[]?'فقط بین '.ScheduleRules::formatTimeRanges($ranges).' قابل رزرو است':'در تمام ساعات کاری قابل رزرو است';
++    return implode('؛ ',array_filter($parts)).'.';
++}
+diff -ru a/api/slots.php b/api/slots.php
+--- a/api/slots.php	2026-09-11 00:00:00.000000000 +0000
++++ b/api/slots.php	2026-10-09 21:29:19.385626372 +0000
+@@ -4,6 +4,35 @@
+ 
+ use App\Auth;use App\AvailabilityService;use App\Database;use App\Helpers;use App\RateLimitException;use App\RateLimiter;use App\Security;
+ if(($_SERVER['REQUEST_METHOD']??'GET')!=='GET')Helpers::json(['success'=>false,'message'=>'روش درخواست معتبر نیست.'],405);
+-try{RateLimiter::enforce('booking_slots','ip:'.Security::clientIp(),90,300,120);$date=(string)($_GET['date']??'');$serviceId=filter_var($_GET['service_id']??null,FILTER_VALIDATE_INT);if(!$serviceId)Helpers::json(['success'=>false,'message'=>'خدمت را انتخاب کنید.'],422);$isAdmin=Auth::check()&&Auth::user()!==null;$slots=(new AvailabilityService(Database::connection()))->getSlots($date,(int)$serviceId,true,!$isAdmin);Helpers::json(['success'=>true,'date'=>$date,'slots'=>$slots]);}
++try{
++ RateLimiter::enforce('booking_slots','ip:'.Security::clientIp(),90,300,120);
++ $date=(string)($_GET['date']??'');$serviceId=filter_var($_GET['service_id']??null,FILTER_VALIDATE_INT);if(!$serviceId)Helpers::json(['success'=>false,'message'=>'خدمت را انتخاب کنید.'],422);
++ $isAdmin=Auth::check()&&Auth::user()!==null;
++ $availability=new AvailabilityService(Database::connection());
++ $slots=$availability->getSlots($date,(int)$serviceId,true,!$isAdmin);
++ // Every slot carries its window and rhythm, so a 30-minute service renders
++ // half-hour starts and a time-restricted service renders only its own hours.
++ $first=$slots[0]??null;
++ $windows=[];
++ foreach($slots as $slot){$windows[$slot['window_start'].'-'.$slot['window_end']]=['start'=>$slot['window_start'],'end'=>$slot['window_end'],'label'=>$slot['window_label']];}
++ Helpers::json([
++  'success'=>true,
++  'date'=>$date,
++  'slots'=>$slots,
++  'service'=>[
++   'id'=>(int)$serviceId,
++   'name'=>(string)($first['service']??''),
++   'duration_minutes'=>(int)($first['duration_minutes']??0),
++   'buffer_minutes'=>(int)($first['buffer_minutes']??0),
++   'slot_interval_minutes'=>(int)($first['slot_interval_minutes']??0),
++   'has_time_restriction'=>(bool)($first['has_time_restriction']??false),
++   'allowed_time_ranges'=>$first['allowed_time_ranges']??[],
++   'allowed_time_ranges_label'=>$first['allowed_time_ranges_label']??null,
++  ],
++  'windows'=>array_values($windows),
++  'slot_interval_minutes'=>(int)($first['slot_interval_minutes']??0),
++  'has_time_restriction'=>(bool)($first['has_time_restriction']??false),
++  'allowed_time_ranges_label'=>$first['allowed_time_ranges_label']??null,
++ ]);}
+ catch(RateLimitException$e){header('Retry-After: '.$e->retryAfter);Helpers::json(['success'=>false,'message'=>$e->getMessage()],429);}
+ catch(Throwable$e){$message=($e instanceof RuntimeException && !($e instanceof \PDOException))?$e->getMessage():'دریافت ساعت‌ها ممکن نشد.';Helpers::json(['success'=>false,'message'=>$message],422);}
+diff -ru a/app/AvailabilityService.php b/app/AvailabilityService.php
+--- a/app/AvailabilityService.php	2026-09-11 00:00:00.000000000 +0000
++++ b/app/AvailabilityService.php	2026-10-09 21:35:48.937626372 +0000
+@@ -15,10 +15,15 @@
+ 
+     public function getActiveServices(): array
+     {
+-        return $this->pdo->query(
+-            'SELECT id,name,price_toman,pricing_mode,deposit_percent,duration_minutes,buffer_minutes,description
++        $services = $this->pdo->query(
++            'SELECT id,name,price_toman,pricing_mode,deposit_percent,duration_minutes,buffer_minutes,allowed_time_ranges,description
+              FROM services WHERE active=1 AND deleted_at IS NULL ORDER BY name'
+         )->fetchAll();
++        foreach ($services as &$service) {
++            $service['allowed_time_ranges'] = $this->allowedServiceWindows($service);
++        }
++        unset($service);
++        return $services;
+     }
+ 
+     public function getSlots(string $date, int $serviceId, bool $includeUnavailable = false, bool $publicWindow = false, ?int $excludeBaleIntentId = null): array
+@@ -28,15 +33,28 @@
+         $duration = (int)$service['duration_minutes'];
+         $buffer = (int)$service['buffer_minutes'];
+         $occupiedMinutes = $duration + $buffer;
++        $allowedRanges = $this->allowedServiceWindows($service);
+         $shifts = $this->workingShifts($date);
+         if (!$shifts) return [];
++        // A restricted service is only bookable where its own windows meet the working hours.
++        $windows = ScheduleRules::intersectWindows($shifts, $allowedRanges);
++        if (!$windows) return [];
++        $rangeLabel = ScheduleRules::formatTimeRanges($allowedRanges);
+ 
+         $timezone = new DateTimeZone('Asia/Tehran');
+         $now = Helpers::now();
+         $slots = [];
+-        foreach ($shifts as $shift) {
+-            $interval = max(ScheduleRules::MIN_INTERVAL, min(ScheduleRules::MAX_INTERVAL, (int)$shift['slot_interval_minutes']));
+-            foreach (ScheduleRules::startTimes($date, (string)$shift['shift_start'], (string)$shift['shift_end'], $interval, $occupiedMinutes) as $time) {
++        $seen = [];
++        foreach ($windows as $window) {
++            $restricted = (bool)$window['restricted'];
++            $interval = ScheduleRules::slotInterval(
++                $window['slot_interval_minutes'] === null ? null : (int)$window['slot_interval_minutes'],
++                $duration,
++                $restricted
++            );
++            foreach (ScheduleRules::startTimes($date, $window['shift_start'], $window['shift_end'], $interval, $occupiedMinutes) as $time) {
++                if (isset($seen[$time])) continue;
++                $seen[$time] = true;
+                 $cursor = new DateTimeImmutable($date . ' ' . $time, $timezone);
+                 $serviceEnd = $cursor->add(new DateInterval('PT' . $duration . 'M'));
+                 $occupiedEnd = $cursor->add(new DateInterval('PT' . $occupiedMinutes . 'M'));
+@@ -61,19 +79,41 @@
+                         'price_label'=>$pricingMode === 'call' ? 'برای هماهنگی تماس بگیرید' : null,
+                         'price_toman'=>$price,
+                         'deposit_toman'=>(int)round($price * $depositPercent / 100),
++                        'duration_minutes'=>$duration,
++                        'buffer_minutes'=>$buffer,
++                        'slot_interval_minutes'=>$interval,
++                        'window_start'=>$window['shift_start'],
++                        'window_end'=>$window['shift_end'],
++                        'window_label'=>Helpers::faNumber($window['shift_start']) . ' تا ' . Helpers::faNumber($window['shift_end']),
++                        'has_time_restriction'=>$restricted,
++                        'allowed_time_ranges'=>$allowedRanges,
++                        'allowed_time_ranges_label'=>$rangeLabel === '' ? null : $rangeLabel,
+                     ];
+                 }
+             }
+         }
++        usort($slots, static fn(array $a, array $b): int => strcmp($a['time'], $b['time']));
+         return $slots;
+     }
+ 
+     public function assertSlotAvailable(string $date, string $time, int $serviceId, bool $publicWindow = false, ?int $excludeBaleIntentId = null): array
+     {
+         if (!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $time)) throw new RuntimeException('ساعت انتخاب‌شده معتبر نیست.');
+-        foreach ($this->getSlots($date, $serviceId, true, $publicWindow, $excludeBaleIntentId) as $slot) {
++        $service = $this->assertBookable($serviceId);
++        $slots = $this->getSlots($date, $serviceId, true, $publicWindow, $excludeBaleIntentId);
++        foreach ($slots as $slot) {
+             if ($slot['time'] === $time && $slot['available']) return $slot;
+         }
++        if ($slots === []) {
++            throw new RuntimeException($this->allowedServiceWindows($service) === []
++                ? 'در این روز ساعت کاری برای رزرو تعریف نشده است.'
++                : 'در این روز، بازه ساعتی مجاز این خدمت با ساعات کاری هم‌پوشانی ندارد.');
++        }
++        if (!in_array($time, array_column($slots, 'time'), true)) {
++            throw new RuntimeException($this->isInsideAllowedRanges($this->allowedServiceWindows($service), $time)
++                ? 'این ساعت با الگوی نوبت‌دهی این خدمت نمی‌سازد؛ ساعت دیگری انتخاب کنید.'
++                : 'این ساعت خارج از بازه مجاز این خدمت است؛ ساعت دیگری انتخاب کنید.');
++        }
+         throw new RuntimeException('این ساعت دیگر در دسترس نیست؛ ساعت دیگری انتخاب کنید.');
+     }
+ 
+@@ -87,6 +127,37 @@
+         return ['status'=>$available === 0 ? 'full' : ($ratio <= .35 ? 'limited' : 'open'),'total'=>$total,'available'=>$available];
+     }
+ 
++    /**
++     * Normalized daily time restrictions of one service row; `[]` means the
++     * service uses every published working hour (legacy behaviour).
++     *
++     * @return list<array{start:string,end:string}>
++     */
++    public function allowedServiceWindows(array $service): array
++    {
++        $raw = $service['allowed_time_ranges'] ?? null;
++        if ($raw === null || $raw === '' || $raw === []) return [];
++        try {
++            return ScheduleRules::normalizeTimeRanges($raw);
++        } catch (RuntimeException $e) {
++            $name = trim((string)($service['name'] ?? ''));
++            throw new RuntimeException($name === ''
++                ? $e->getMessage()
++                : 'محدودیت ساعتی خدمت «' . $name . '» نامعتبر است؛ ' . $e->getMessage());
++        }
++    }
++
++    /** True when a start time falls inside one of the service's own windows. */
++    private function isInsideAllowedRanges(array $ranges, string $time): bool
++    {
++        if ($ranges === []) return true;
++        $minutes = ScheduleRules::minutes($time);
++        foreach ($ranges as $range) {
++            if ($minutes >= ScheduleRules::minutes($range['start']) && $minutes < ScheduleRules::minutes($range['end'])) return true;
++        }
++        return false;
++    }
++
+     private function assertBookable(int $serviceId): array
+     {
+         $stmt = $this->pdo->prepare('SELECT * FROM services WHERE id=:id AND active=1 AND deleted_at IS NULL LIMIT 1');
+diff -ru a/app/BackupService.php b/app/BackupService.php
+--- a/app/BackupService.php	2026-09-11 00:00:00.000000000 +0000
++++ b/app/BackupService.php	2026-10-09 21:24:20.597626372 +0000
+@@ -63,7 +63,7 @@
+             // Invalidate before commit; even a failed restore cannot retain a stale privileged session.
+             Auth::invalidateAllSessions();
+             $result=DataArchive::load($pdo,$staged,true);Settings::clearCache();
+-            return $result+['restored_from'=>basename($sourcePath),'pre_restore_backup'=>basename($pre),'source_schema_version'=>16];
++            return $result+['restored_from'=>basename($sourcePath),'pre_restore_backup'=>basename($pre),'source_schema_version'=>SchemaUpgrades::VERSION];
+         });}finally{@unlink($staged);}
+     }
+ }
+diff -ru a/app/DataArchive.php b/app/DataArchive.php
+--- a/app/DataArchive.php	2026-09-11 00:00:00.000000000 +0000
++++ b/app/DataArchive.php	2026-10-09 21:24:12.789626372 +0000
+@@ -25,7 +25,7 @@
+         foreach($spec as $table=>$s){
+             $q=$pdo->prepare("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=:t AND EXTRA NOT LIKE '%GENERATED%' ORDER BY ORDINAL_POSITION");$q->execute(['t'=>$table]);
+             $a=$q->fetchAll(PDO::FETCH_COLUMN);$b=$s['columns'];sort($a);sort($b);
+-            if($a!==$b)throw new RuntimeException('ستون‌های جدول '.$table.' با نسخه ۱۶ سازگار نیستند.');
++            if($a!==$b)throw new RuntimeException('ستون‌های جدول '.$table.' با نسخه '.Helpers::faNumber(SchemaUpgrades::VERSION).' سازگار نیستند.');
+         }
+         $bad=$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' AND (ENGINE<>'InnoDB' OR TABLE_COLLATION<>'utf8mb4_unicode_ci')")->fetchColumn();
+         if((int)$bad)throw new RuntimeException('همه جدول‌ها باید InnoDB و utf8mb4_unicode_ci باشند.');
+@@ -61,7 +61,7 @@
+                 $seq=0;if($s['auto_increment']){$q=$pdo->prepare('SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=:t');$q->execute(['t'=>$t]);$seq=max(0,(int)$q->fetchColumn()-1);}
+                 $tables[$t]=['columns'=>$s['columns'],'count'=>(int)$pdo->query('SELECT COUNT(*) FROM '.self::quote($t))->fetchColumn(),'sequence'=>$seq];
+             }
+-            $header=['format'=>'booking-data-v1','schema_version'=>16,'created_at'=>gmdate(DATE_ATOM),'tables'=>$tables];
++            $header=['format'=>'booking-data-v1','schema_version'=>SchemaUpgrades::VERSION,'created_at'=>gmdate(DATE_ATOM),'tables'=>$tables];
+             $hash=hash_init('sha256');
+             $put=static function(array $row)use($fh,$hash):void{$line=self::json($row)."\n";if(fwrite($fh,$line)!==strlen($line))throw new RuntimeException('فضای ذخیره پشتیبان کافی نیست.');hash_update($hash,$line);};
+             $put($header);
+@@ -71,6 +71,12 @@
+             self::inspect($tmp);if(!rename($tmp,$path))throw new RuntimeException('ذخیره نهایی پشتیبان ممکن نشد.');chmod($path,0600);
+         }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();if(is_resource($fh))fclose($fh);@unlink($tmp);throw $e;}
+     }
++    /** Older archives stay rejected on purpose: their column list no longer matches this schema. */
++    private static function archiveVersionMessage(int $version): string
++    {
++        if($version===16)return 'این پشتیبان با نسخه ۱۶ ساخته شده است؛ برای نسخه '.Helpers::faNumber(SchemaUpgrades::VERSION).' با دستور php scripts/upgrade-archive.php تبدیلش کنید.';
++        return 'قالب یا نسخه پشتیبان پشتیبانی نمی‌شود.';
++    }
+     private static function line($fh): string|false
+     {
+         $line=fgets($fh,16*1024*1024);
+@@ -84,7 +90,7 @@
+         try{
+             $hash=hash_init('sha256');$first=self::line($fh);if($first===false)throw new RuntimeException('پشتیبان خالی است.');
+             $header=json_decode($first,true,64,JSON_THROW_ON_ERROR);$spec=self::spec();
+-            if(($header['format']??'')!=='booking-data-v1'||($header['schema_version']??0)!==16||array_keys($header['tables']??[])!==array_keys($spec))throw new RuntimeException('قالب یا نسخه پشتیبان پشتیبانی نمی‌شود.');
++            if(($header['format']??'')!=='booking-data-v1'||($header['schema_version']??0)!==SchemaUpgrades::VERSION||array_keys($header['tables']??[])!==array_keys($spec))throw new RuntimeException(self::archiveVersionMessage((int)($header['schema_version']??0)));
+             $counts=[];$hashes=[];
+             foreach($spec as $t=>$s){$h=$header['tables'][$t];if(($h['columns']??[])!==$s['columns']||!is_int($h['count']??null)||$h['count']<0||!is_int($h['sequence']??null)||$h['sequence']<0)throw new RuntimeException('فهرست جداول پشتیبان معتبر نیست.');$counts[$t]=0;$hashes[$t]=hash_init('sha256');}
+             hash_update($hash,$first);$ended=false;
+@@ -98,7 +104,7 @@
+             }
+             if(!$ended)throw new RuntimeException('پشتیبان ناقص است.');$fingerprints=[];
+             foreach($counts as $t=>$n){if($n!==$header['tables'][$t]['count'])throw new RuntimeException('تعداد رکورد پشتیبان مطابقت ندارد.');$fingerprints[$t]=['count'=>$n,'sha256'=>hash_final($hashes[$t])];}
+-            return ['valid'=>true,'integrity'=>'ok','schema_version'=>16,'header'=>$header,'fingerprints'=>$fingerprints];
++            return ['valid'=>true,'integrity'=>'ok','schema_version'=>SchemaUpgrades::VERSION,'header'=>$header,'fingerprints'=>$fingerprints];
+         }finally{fclose($fh);}
+     }
+     public static function foreignKeyViolations(PDO $pdo): array
+@@ -131,8 +137,8 @@
+             $actual=self::fingerprints($pdo);
+             if($actual!==$info['fingerprints'])throw new RuntimeException('مقایسه تعداد یا SHA-256 داده‌های مقصد با مبدأ ناموفق بود؛ همه تغییرات داده برگردانده شد.');
+             if(self::foreignKeyViolations($pdo))throw new RuntimeException('پیوندهای داده ناسازگار است؛ عملیات برگردانده شد.');
+-            if((int)$pdo->query('SELECT MAX(version) FROM schema_migrations')->fetchColumn()!==16)throw new RuntimeException('نسخه داده نامعتبر است.');
+-            $pdo->commit();return ['integrity'=>'ok','tables'=>$actual,'schema_version'=>16];
++            if(SchemaUpgrades::version($pdo)!==SchemaUpgrades::VERSION)throw new RuntimeException('نسخه داده نامعتبر است.');
++            $pdo->commit();return ['integrity'=>'ok','tables'=>$actual,'schema_version'=>SchemaUpgrades::VERSION];
+         }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+         finally{fclose($fh);$pdo->exec('SET SESSION foreign_key_checks=1');}
+     }
+diff -ru a/app/Database.php b/app/Database.php
+--- a/app/Database.php	2026-09-11 00:00:00.000000000 +0000
++++ b/app/Database.php	2026-10-09 21:23:22.001626372 +0000
+@@ -71,9 +71,11 @@
+     public static function assertReady(): void
+     {
+         $pdo=self::connection();
+-        try { $version=(int)$pdo->query('SELECT MAX(version) FROM schema_migrations')->fetchColumn(); }
+-        catch (PDOException) { throw new RuntimeException('دیتابیس آماده نیست؛ راهنمای نصب و انتقال MySQL را اجرا کنید.'); }
+-        if ($version !== 16) throw new RuntimeException('نسخه دیتابیس باید ۱۶ باشد؛ مهاجرت ناقص یا نسخه متفاوت است.');
++        SchemaUpgrades::assertSupportedVersion($pdo);
++        $version=SchemaUpgrades::version($pdo);
++        if ($version !== SchemaUpgrades::VERSION || SchemaUpgrades::needsUpgrade($pdo)) {
++            throw new RuntimeException('نسخه دیتابیس باید '.Helpers::faNumber(SchemaUpgrades::VERSION).' باشد؛ مهاجرت ناقص یا نسخه متفاوت است.');
++        }
+     }
+     public static function transaction(callable $callback, bool $immediate = false): mixed
+     {
+diff -ru a/app/DatabaseSettings.php b/app/DatabaseSettings.php
+--- a/app/DatabaseSettings.php	2026-09-11 00:00:00.000000000 +0000
++++ b/app/DatabaseSettings.php	2026-10-09 21:24:20.597626372 +0000
+@@ -62,7 +62,7 @@
+     private static function ready(PDO $p,string $name): void
+     {
+         DataArchive::assertSchema($p);
+-        if((int)$p->query('SELECT MAX(version) FROM schema_migrations')->fetchColumn()!==16)throw new RuntimeException('دیتابیس مقصد باید نسخه ۱۶ همین برنامه باشد؛ دیتابیس خالی را نمی‌توان جای سایت فعال گذاشت.');
++        if(SchemaUpgrades::version($p)!==SchemaUpgrades::VERSION)throw new RuntimeException('دیتابیس مقصد باید نسخه '.Helpers::faNumber(SchemaUpgrades::VERSION).' همین برنامه باشد؛ دیتابیس خالی را نمی‌توان جای سایت فعال گذاشت.');
+         if((int)$p->query("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE()")->fetchColumn()||(int)$p->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE<>'BASE TABLE'")->fetchColumn())throw new RuntimeException('مقصد دارای trigger یا view ناشناخته است.');
+         $required=['SELECT','INSERT','UPDATE','DELETE','CREATE','ALTER','INDEX','REFERENCES'];$granted=[];
+         foreach($p->query('SHOW GRANTS')->fetchAll(PDO::FETCH_COLUMN) as $line){
+@@ -75,7 +75,7 @@
+     public static function test(array $v): array
+     {
+         unset($_SESSION['database_connection_test']);$path=self::privateFile();$c=self::candidate($v);$p=self::connect($c);$ready=true;$message='اتصال برقرار شد و ساختار و دسترسی‌ها معتبرند. برای اعمال، بررسی نهایی داده‌ها انجام می‌شود.';
+-        try{self::ready($p,$c['DB_NAME']);}catch(Throwable){$ready=false;$message='اتصال برقرار شد، اما ساختار نسخه ۱۶ یا دسترسی‌های لازم آماده نیست؛ امکان اعمال وجود ندارد و تنظیمات فعلی تغییر نکرد.';}
++        try{self::ready($p,$c['DB_NAME']);}catch(Throwable){$ready=false;$message='اتصال برقرار شد، اما ساختار نسخه '.Helpers::faNumber(SchemaUpgrades::VERSION).' یا دسترسی‌های لازم آماده نیست؛ امکان اعمال وجود ندارد و تنظیمات فعلی تغییر نکرد.';}
+         $token='';if($ready){$token=bin2hex(random_bytes(24));$_SESSION['database_connection_test']=['token'=>$token,'digest'=>hash('sha256',json_encode($c,JSON_THROW_ON_ERROR)),'revision'=>hash_file('sha256',$path),'until'=>time()+300];}
+         return ['ready'=>$ready,'message'=>$message,'test_token'=>$token];
+     }
+diff -ru a/app/Installer.php b/app/Installer.php
+--- a/app/Installer.php	2026-09-11 00:00:00.000000000 +0000
++++ b/app/Installer.php	2026-10-09 21:24:20.597626372 +0000
+@@ -108,7 +108,7 @@
+             ], null, $pdo);
+             $pdo->prepare("INSERT INTO services(name,price_toman,duration_minutes,buffer_minutes,created_at,updated_at) VALUES('اصلاح سر',300000,60,0,:now,:now)")->execute(['now'=>$now]);
+             $stmt=$pdo->prepare('INSERT INTO schema_migrations(version,applied_at) VALUES(:v,:now)');
+-            for($v=1;$v<=16;$v++)$stmt->execute(['v'=>$v,'now'=>$now]);
++            for($v=1;$v<=SchemaUpgrades::VERSION;$v++)$stmt->execute(['v'=>$v,'now'=>$now]);
+             $pdo->commit();
+         } catch (\Throwable $e) { if($pdo->inTransaction())$pdo->rollBack();throw $e; }
+     }
+diff -ru a/app/ScheduleRules.php b/app/ScheduleRules.php
+--- a/app/ScheduleRules.php	2026-09-11 00:00:00.000000000 +0000
++++ b/app/ScheduleRules.php	2026-10-09 21:34:52.085626372 +0000
+@@ -13,6 +13,8 @@
+ {
+     public const MIN_INTERVAL = 5;
+     public const MAX_INTERVAL = 720;
++    /** A service may declare at most this many daily time restrictions. */
++    public const MAX_TIME_RANGES = 6;
+ 
+     public static function isTime(string $time): bool
+     {
+@@ -67,4 +69,170 @@
+             ->add(new DateInterval('PT' . max(0, $minutes) . 'M'))
+             ->format('H:i');
+     }
++
++    public static function minutes(string $time): int
++    {
++        if (!self::isTime($time)) throw new RuntimeException('ساعت باید با فرمت HH:MM و معتبر باشد.');
++        return ((int)substr($time, 0, 2)) * 60 + (int)substr($time, 3, 2);
++    }
++
++    /**
++     * Validates and normalizes a service's daily time restrictions.
++     *
++     * Accepted input: `null`/`''`/`[]` (no restriction) or a list of
++     * `{"start":"10:00","end":"14:00"}` items. Ranges must live inside one
++     * calendar day (`start < end`), are sorted and merged when they touch or
++     * overlap, so a service never yields duplicated slots.
++     *
++     * @return list<array{start:string,end:string}>
++     */
++    public static function normalizeTimeRanges(mixed $ranges): array
++    {
++        if ($ranges === null || $ranges === '' || $ranges === []) return [];
++        if (is_string($ranges)) {
++            $trimmed = trim($ranges);
++            if ($trimmed === '') return [];
++            $decoded = json_decode($trimmed, true);
++            if (!is_array($decoded)) throw new RuntimeException('محدودیت ساعتی خدمت قالب JSON معتبر ندارد.');
++            $ranges = $decoded;
++        }
++        if (!is_array($ranges)) throw new RuntimeException('محدودیت ساعتی خدمت باید فهرستی از بازه‌ها باشد.');
++        if ($ranges === []) return [];
++        if (count($ranges) > self::MAX_TIME_RANGES) {
++            throw new RuntimeException('حداکثر ' . Helpers::faNumber(self::MAX_TIME_RANGES) . ' بازه ساعتی برای هر خدمت مجاز است.');
++        }
++
++        $windows = [];
++        foreach ($ranges as $index => $range) {
++            $position = Helpers::faNumber($index + 1);
++            if (!is_array($range)) throw new RuntimeException('بازه ساعتی ' . $position . ' معتبر نیست.');
++            $start = self::normalizeClock($range['start'] ?? null, 'شروع بازه ساعتی ' . $position);
++            $end = self::normalizeClock($range['end'] ?? null, 'پایان بازه ساعتی ' . $position);
++            if (self::minutes($start) >= self::minutes($end)) {
++                throw new RuntimeException('در بازه ساعتی ' . $position . '، ساعت شروع باید قبل از ساعت پایان باشد.');
++            }
++            $windows[] = ['start' => $start, 'end' => $end];
++        }
++
++        usort($windows, static fn(array $a, array $b): int => strcmp($a['start'], $b['start']) ?: strcmp($a['end'], $b['end']));
++        $merged = [];
++        foreach ($windows as $window) {
++            $last = $merged === [] ? null : $merged[count($merged) - 1];
++            if ($last !== null && self::minutes($window['start']) <= self::minutes($last['end'])) {
++                if (self::minutes($window['end']) > self::minutes($last['end'])) $merged[count($merged) - 1]['end'] = $window['end'];
++                continue;
++            }
++            $merged[] = $window;
++        }
++        return $merged;
++    }
++
++    /**
++     * Intersection of the day's working windows with a service's own allowed
++     * windows. An empty `$allowed` means "no service restriction", so the
++     * working windows are returned untouched (existing behaviour).
++     *
++     * @param list<array{shift_start?:string,shift_end?:string,start?:string,end?:string,slot_interval_minutes?:int|null,source?:string}> $shifts
++     * @param list<array{start:string,end:string}> $allowed
++     * @return list<array{shift_start:string,shift_end:string,slot_interval_minutes:int|null,source:string,restricted:bool}>
++     */
++    public static function intersectWindows(array $shifts, array $allowed): array
++    {
++        if ($allowed === []) {
++            $plain = [];
++            foreach ($shifts as $shift) {
++                $start = (string)($shift['shift_start'] ?? $shift['start'] ?? '');
++                $end = (string)($shift['shift_end'] ?? $shift['end'] ?? '');
++                if (!self::isTime($start) || !self::isTime($end) || $start >= $end) continue;
++                $plain[] = [
++                    'shift_start' => $start,
++                    'shift_end' => $end,
++                    'slot_interval_minutes' => isset($shift['slot_interval_minutes']) ? (int)$shift['slot_interval_minutes'] : null,
++                    'source' => (string)($shift['source'] ?? 'weekly'),
++                    'restricted' => false,
++                ];
++            }
++            return $plain;
++        }
++
++        $windows = [];
++        foreach ($shifts as $shift) {
++            $shiftStart = self::minutes((string)($shift['shift_start'] ?? $shift['start'] ?? ''));
++            $shiftEnd = self::minutes((string)($shift['shift_end'] ?? $shift['end'] ?? ''));
++            if ($shiftStart >= $shiftEnd) continue;
++            foreach ($allowed as $range) {
++                $start = max($shiftStart, self::minutes($range['start']));
++                $end = min($shiftEnd, self::minutes($range['end']));
++                if ($start >= $end) continue;
++                $windows[] = [
++                    'shift_start' => self::fromMinutes($start),
++                    'shift_end' => self::fromMinutes($end),
++                    'slot_interval_minutes' => isset($shift['slot_interval_minutes']) ? (int)$shift['slot_interval_minutes'] : null,
++                    'source' => (string)($shift['source'] ?? 'weekly'),
++                    'restricted' => true,
++                ];
++            }
++        }
++
++        // Two shifts may share the same allowed range; keep the calendar clean.
++        usort($windows, static fn(array $a, array $b): int => strcmp($a['shift_start'], $b['shift_start']) ?: strcmp($a['shift_end'], $b['shift_end']));
++        $merged = [];
++        foreach ($windows as $window) {
++            $last = $merged === [] ? null : $merged[count($merged) - 1];
++            if ($last !== null && self::minutes($window['shift_start']) <= self::minutes($last['shift_end'])) {
++                if (self::minutes($window['shift_end']) > self::minutes($last['shift_end'])) $merged[count($merged) - 1]['shift_end'] = $window['shift_end'];
++                continue;
++            }
++            $merged[] = $window;
++        }
++        return $merged;
++    }
++
++    /**
++     * Slot start interval for a service inside one working window.
++     *
++     * Without a service time restriction the shift's own interval wins, so the
++     * published admin schedule and the public form keep matching exactly
++     * (legacy behaviour, untouched).
++     *
++     * A restricted service is offered on its own rhythm, because the window it
++     * books into belongs to the service itself: the step is exactly the service
++     * duration. A 30-minute service therefore shows half-hour starts
++     * (09:00, 09:30, 10:00, …) and a 120-minute service two-hour starts,
++     * instead of flooding the form with overlapping offers.
++     */
++    public static function slotInterval(?int $shiftInterval, int $durationMinutes, bool $restricted): int
++    {
++        $clamp = static fn(int $minutes): int => max(self::MIN_INTERVAL, min(self::MAX_INTERVAL, $minutes));
++        $duration = $clamp(max(1, $durationMinutes));
++        if ($restricted || $shiftInterval === null) return $duration;
++        return $clamp($shiftInterval);
++    }
++
++    public static function fromMinutes(int $minutes): string
++    {
++        $minutes = max(0, min(24 * 60, $minutes));
++        return sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60);
++    }
++
++    /** "10:00 تا 14:00 و 16:00 تا 18:00" — Persian, RTL-safe label for UI. */
++    public static function formatTimeRanges(array $ranges): string
++    {
++        $parts = [];
++        foreach (self::normalizeTimeRanges($ranges) as $range) {
++            $parts[] = Helpers::faNumber($range['start']) . ' تا ' . Helpers::faNumber($range['end']);
++        }
++        return implode(' و ', $parts);
++    }
++
++    private static function normalizeClock(mixed $value, string $label): string
++    {
++        if (!is_string($value) && !is_int($value)) throw new RuntimeException($label . ' وارد نشده است.');
++        $time = Helpers::enNumber(trim((string)$value));
++        if (preg_match('/^(\d{1,2}):(\d{2})$/', $time, $matches) === 1) {
++            $time = sprintf('%02d:%02d', (int)$matches[1], (int)$matches[2]);
++        }
++        if (!self::isTime($time)) throw new RuntimeException($label . ' باید با فرمت HH:MM و معتبر باشد.');
++        return $time;
++    }
+ }
+diff -ru a/app/SchemaUpgrades.php b/app/SchemaUpgrades.php
+--- a/app/SchemaUpgrades.php	2026-10-09 21:52:53.909626372 +0000
++++ b/app/SchemaUpgrades.php	2026-10-09 21:23:11.021626372 +0000
+@@ -0,0 +1,113 @@
++<?php
++declare(strict_types=1);
++
++namespace App;
++
++use PDO;
++use PDOException;
++use RuntimeException;
++
++/**
++ * Additive, idempotent schema upgrades.
++ *
++ * Every step only ADDS structure (never drops or rewrites data), so an upgrade
++ * can run safely on a live database and can run twice without effect.
++ * `database/schema.sql` always describes a fully upgraded (fresh) database.
++ */
++final class SchemaUpgrades
++{
++    /** Current structural version; must match Database::assertReady and DataArchive. */
++    public const VERSION = 17;
++
++    /** Last version a fresh `database/schema.sql` install writes. */
++    public const BASE_VERSION = 16;
++
++    private const SERVICE_TIME_RANGE_COLUMN = 'allowed_time_ranges';
++
++    /** @var array<int, string> Human-readable log of what this request changed. */
++    private static array $applied = [];
++
++    public static function applied(): array
++    {
++        return self::$applied;
++    }
++
++    public static function version(PDO $pdo): int
++    {
++        try {
++            return (int)$pdo->query('SELECT MAX(version) FROM schema_migrations')->fetchColumn();
++        } catch (PDOException) {
++            return 0;
++        }
++    }
++
++    public static function needsUpgrade(PDO $pdo): bool
++    {
++        $version = self::version($pdo);
++        return $version >= self::BASE_VERSION && ($version < self::VERSION || !self::hasServiceTimeRanges($pdo));
++    }
++
++    /**
++     * Brings a version 16 database to the current version. Called on bootstrap
++     * (see app/bootstrap.php) and from `php scripts/upgrade-schema.php`.
++     */
++    public static function ensure(PDO $pdo): void
++    {
++        if (!self::needsUpgrade($pdo)) return;
++        Database::exclusive(static function () use ($pdo): void {
++            if (!self::needsUpgrade($pdo)) return;
++            self::upgradeTo17($pdo);
++        });
++    }
++
++    private static function upgradeTo17(PDO $pdo): void
++    {
++        if (!self::hasServiceTimeRanges($pdo)) {
++            // NULL means "no time restriction": the service keeps using all working hours.
++            $pdo->exec('ALTER TABLE `services` ADD COLUMN `' . self::SERVICE_TIME_RANGE_COLUMN . '` LONGTEXT NULL');
++            self::$applied[] = 'services.' . self::SERVICE_TIME_RANGE_COLUMN;
++        }
++        self::recordVersion($pdo, self::VERSION);
++    }
++
++    private static function hasServiceTimeRanges(PDO $pdo): bool
++    {
++        $stmt = $pdo->prepare(
++            "SELECT COUNT(*) FROM information_schema.COLUMNS
++             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='services' AND COLUMN_NAME=:column"
++        );
++        $stmt->execute(['column' => self::SERVICE_TIME_RANGE_COLUMN]);
++        return (int)$stmt->fetchColumn() === 1;
++    }
++
++    /** Records every missing version up to $version; never rewrites history. */
++    private static function recordVersion(PDO $pdo, int $version): void
++    {
++        $current = self::version($pdo);
++        if ($current >= $version) return;
++        $now = date('Y-m-d H:i:s');
++        $stmt = $pdo->prepare('INSERT INTO schema_migrations(version,applied_at) VALUES(:v,:now)');
++        for ($next = max(self::BASE_VERSION, $current) + 1; $next <= $version; $next++) {
++            $stmt->execute(['v' => $next, 'now' => $now]);
++            self::$applied[] = 'schema_migrations:' . $next;
++        }
++    }
++
++    /** Shared guard for CLI scripts and the request bootstrap. */
++    public static function assertSupportedVersion(PDO $pdo): void
++    {
++        $version = self::version($pdo);
++        if ($version === 0) {
++            throw new RuntimeException('دیتابیس آماده نیست؛ راهنمای نصب و انتقال MySQL را اجرا کنید.');
++        }
++        if ($version > self::VERSION) {
++            throw new RuntimeException('نسخه ساختار دیتابیس (' . Helpers::faNumber($version) . ') از این بسته کد (' . Helpers::faNumber(self::VERSION) . ') جدیدتر است؛ کد را به‌روز کنید.');
++        }
++        if ($version < self::BASE_VERSION) {
++            throw new RuntimeException('ساختار دیتابیس قدیمی است (نسخه ' . Helpers::faNumber($version) . ')؛ ابتدا بسته نسخه ۱۶ را بازیابی کنید و سپس ارتقا دهید.');
++        }
++        if ($version < self::VERSION && (string)getenv('DB_AUTO_UPGRADE') === '0') {
++            throw new RuntimeException('ساختار دیتابیس نسخه ' . Helpers::faNumber($version) . ' است و ارتقای خودکار غیرفعال شده؛ دستور php scripts/upgrade-schema.php را اجرا کنید.');
++        }
++    }
++}
+diff -ru a/app/bootstrap.php b/app/bootstrap.php
+--- a/app/bootstrap.php	2026-09-11 00:00:00.000000000 +0000
++++ b/app/bootstrap.php	2026-10-09 21:23:27.141626372 +0000
+@@ -63,5 +63,10 @@
+ }
+ 
+ Database::connection();
++// Additive structure upgrades run before the readiness guard, so an existing
++// version 16 database gains `services.allowed_time_ranges` on the first request.
++if ((string)getenv('DB_AUTO_UPGRADE') !== '0') {
++    \App\SchemaUpgrades::ensure(Database::connection());
++}
+ Database::assertReady();
+ \App\SecurityHeaders::send();
+diff -ru a/assets/app.js b/assets/app.js
+--- a/assets/app.js	2026-09-11 00:00:00.000000000 +0000
++++ b/assets/app.js	2026-10-09 21:40:11.489626372 +0000
+@@ -1,13 +1,18 @@
+ (()=>{"use strict";
+-const form=document.getElementById('bookingForm');if(!form)return;const base=(document.querySelector('meta[name=app-base]')?.content||'').replace(/\/$/,'');const appUrl=path=>`${base}${path.startsWith('/')?path:`/${path}`}`;const MAX_FILE_SIZE=5*1024*1024,nf=new Intl.NumberFormat('fa-IR'),$=id=>document.getElementById(id);const state={config:null,service:null,date:null,time:null,paymentMethod:'card_transfer',receiptFile:null,previewUrl:null,isSubmitting:false,isSubmitted:false,slotsRequest:0,slotsController:null};const els={name:$('fullName'),phone:$('phone'),serviceGrid:$('serviceGrid'),dateGrid:$('dateGrid'),timeGrid:$('timeGrid'),emptyState:$('emptyState'),slotsLoading:$('slotsLoading'),selectedDateLabel:$('selectedDateLabel'),unavailable:$('bookingUnavailable'),serviceError:$('serviceError'),dateError:$('dateError'),timeError:$('timeError'),servicePrice:$('servicePrice'),depositPrice:$('depositPrice'),rialAmount:$('rialAmount'),bankContent:$('bankContent'),paymentNotConfigured:$('paymentNotConfigured'),paymentMethods:$('paymentMethods'),cardMethod:$('cardTransferMethod'),baleMethod:$('balePayMethod'),baleInfo:$('balePayInfo'),transferBox:$('transferBox'),paymentNotice:$('paymentNotice'),uploaderWrap:$('uploaderWrap'),maskedCard:$('maskedCardNumber'),cardHolder:$('cardHolder'),cardLabel:$('cardLabel'),bankLogo:$('bankLogo'),bankFallback:$('bankFallbackIcon'),toggleCard:$('toggleCard'),copyCard:$('copyCard'),copyAmount:$('copyAmount'),receiptInput:$('receiptInput'),uploadArea:$('uploadArea'),receiptPreview:$('receiptPreview'),previewImage:$('previewImage'),fileName:$('fileName'),fileMeta:$('fileMeta'),replaceReceipt:$('replaceReceipt'),removeReceipt:$('removeReceipt'),receiptError:$('receiptError'),submitButton:$('submitButton'),submitLabel:document.querySelector('#submitButton .button-label'),successState:$('successState'),successTitle:$('successTitle'),successMessage:$('successMessage'),bookingCode:$('bookingCode'),baleButton:$('balePayButton'),toast:$('toast'),errorSummary:$('formErrorSummary')};
+-const en=(v='')=>String(v).replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))),money=v=>`${nf.format(Number(v)||0)} تومان`,mask=n=>n.length===16?`${n.slice(0,4)} •••• •••• ${n.slice(-4)}`:'•••• •••• •••• ••••',format=n=>n.replace(/(.{4})/g,'$1 ').trim();let toastTimer;function toast(message,type='success'){clearTimeout(toastTimer);els.toast.textContent=message;els.toast.classList.toggle('is-error',type==='error');els.toast.classList.add('is-visible');toastTimer=setTimeout(()=>els.toast.classList.remove('is-visible'),3000)}function unavailable(message){els.unavailable.textContent=message;els.unavailable.hidden=false;updateSubmit()}
++const form=document.getElementById('bookingForm');if(!form)return;const base=(document.querySelector('meta[name=app-base]')?.content||'').replace(/\/$/,'');const appUrl=path=>`${base}${path.startsWith('/')?path:`/${path}`}`;const MAX_FILE_SIZE=5*1024*1024,nf=new Intl.NumberFormat('fa-IR'),$=id=>document.getElementById(id);const state={config:null,service:null,date:null,time:null,slotWindows:'',paymentMethod:'card_transfer',receiptFile:null,previewUrl:null,isSubmitting:false,isSubmitted:false,slotsRequest:0,slotsController:null};const els={name:$('fullName'),phone:$('phone'),serviceGrid:$('serviceGrid'),dateGrid:$('dateGrid'),timeGrid:$('timeGrid'),emptyState:$('emptyState'),slotsLoading:$('slotsLoading'),selectedDateLabel:$('selectedDateLabel'),serviceNote:$('serviceNote'),unavailable:$('bookingUnavailable'),serviceError:$('serviceError'),dateError:$('dateError'),timeError:$('timeError'),servicePrice:$('servicePrice'),depositPrice:$('depositPrice'),rialAmount:$('rialAmount'),bankContent:$('bankContent'),paymentNotConfigured:$('paymentNotConfigured'),paymentMethods:$('paymentMethods'),cardMethod:$('cardTransferMethod'),baleMethod:$('balePayMethod'),baleInfo:$('balePayInfo'),transferBox:$('transferBox'),paymentNotice:$('paymentNotice'),uploaderWrap:$('uploaderWrap'),maskedCard:$('maskedCardNumber'),cardHolder:$('cardHolder'),cardLabel:$('cardLabel'),bankLogo:$('bankLogo'),bankFallback:$('bankFallbackIcon'),toggleCard:$('toggleCard'),copyCard:$('copyCard'),copyAmount:$('copyAmount'),receiptInput:$('receiptInput'),uploadArea:$('uploadArea'),receiptPreview:$('receiptPreview'),previewImage:$('previewImage'),fileName:$('fileName'),fileMeta:$('fileMeta'),replaceReceipt:$('replaceReceipt'),removeReceipt:$('removeReceipt'),receiptError:$('receiptError'),submitButton:$('submitButton'),submitLabel:document.querySelector('#submitButton .button-label'),successState:$('successState'),successTitle:$('successTitle'),successMessage:$('successMessage'),bookingCode:$('bookingCode'),baleButton:$('balePayButton'),toast:$('toast'),errorSummary:$('formErrorSummary')};
++const faDigits=(v='')=>String(v).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]),en=(v='')=>String(v).replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))),money=v=>`${nf.format(Number(v)||0)} تومان`,mask=n=>n.length===16?`${n.slice(0,4)} •••• •••• ${n.slice(-4)}`:'•••• •••• •••• ••••',format=n=>n.replace(/(.{4})/g,'$1 ').trim();let toastTimer;function toast(message,type='success'){clearTimeout(toastTimer);els.toast.textContent=message;els.toast.classList.toggle('is-error',type==='error');els.toast.classList.add('is-visible');toastTimer=setTimeout(()=>els.toast.classList.remove('is-visible'),3000)}function unavailable(message){els.unavailable.textContent=message;els.unavailable.hidden=false;updateSubmit()}
+ async function loadConfig(){try{const r=await fetch(appUrl('/api/config.php'),{headers:{Accept:'application/json'}}),x=await r.json();if(!r.ok||!x.success)throw new Error(x.message||'دریافت تنظیمات رزرو ممکن نشد.');state.config=x;els.unavailable.hidden=true;renderServices(x.services);renderDates(x.dates);configurePayment(x.payment);if(!x.services.length)unavailable('در حال حاضر خدمت فعالی برای رزرو تعریف نشده است.')}catch(e){els.serviceGrid.replaceChildren();els.dateGrid.replaceChildren();unavailable(e.message||'ارتباط با سامانه رزرو برقرار نشد.')}}
+-function renderServices(items){els.serviceGrid.replaceChildren();items.forEach(service=>{const b=document.createElement('button');b.type='button';b.className='service-card';b.dataset.id=service.id;b.setAttribute('aria-pressed','false');b.innerHTML=`<strong></strong><span></span><b></b>`;b.children[0].textContent=service.name;b.children[1].textContent=`${nf.format(service.duration_minutes)} دقیقه`;b.children[2].textContent=service.pricing_mode==='call'?(service.price_label||'برای هماهنگی تماس بگیرید'):money(service.price_toman);b.classList.toggle('is-call-price',service.pricing_mode==='call');b.addEventListener('click',()=>selectService(service,b));els.serviceGrid.append(b)})}
+-function selectService(service,button){state.service=service;state.time=null;clearReceipt(true);els.serviceError.textContent='';els.serviceGrid.querySelectorAll('.service-card').forEach(x=>{const on=x===button;x.classList.toggle('is-selected',on);x.setAttribute('aria-pressed',String(on))});resetSlots();if(state.date)loadSlots();updatePayment();updateSubmit()}
++function renderServices(items){els.serviceGrid.replaceChildren();items.forEach(service=>{const b=document.createElement('button');b.type='button';b.className='service-card';b.dataset.id=service.id;b.setAttribute('aria-pressed','false');b.innerHTML=`<strong></strong><span></span><b></b><em class="service-hours"></em>`;b.children[0].textContent=service.name;b.children[1].textContent=service.duration_label||`${nf.format(service.duration_minutes)} دقیقه`;b.children[3].textContent=service.allowed_time_ranges_label?`ساعت مجاز: ${service.allowed_time_ranges_label}`:'در تمام ساعات کاری';b.children[2].textContent=service.pricing_mode==='call'?(service.price_label||'برای هماهنگی تماس بگیرید'):money(service.price_toman);b.classList.toggle('is-call-price',service.pricing_mode==='call');b.addEventListener('click',()=>selectService(service,b));els.serviceGrid.append(b)})}
++function selectService(service,button){state.service=service;state.time=null;clearReceipt(true);els.serviceError.textContent='';els.serviceGrid.querySelectorAll('.service-card').forEach(x=>{const on=x===button;x.classList.toggle('is-selected',on);x.setAttribute('aria-pressed',String(on))});resetSlots();if(state.date)loadSlots();updateServiceNote();updatePayment();updateSubmit()}
+ function renderDates(items){els.dateGrid.replaceChildren();items.forEach(date=>{const b=document.createElement('button');b.type='button';b.className='date-card';b.dataset.date=date.iso;b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',`${date.label}، ${date.weekday||''}، ${date.jalali}`);const s=document.createElement('span');s.className='date-day';s.textContent=date.label;const strong=document.createElement('strong');strong.textContent=date.jalali;b.append(s,strong);b.addEventListener('click',()=>{state.date=date;state.time=null;els.dateError.textContent='';els.dateGrid.querySelectorAll('.date-card').forEach(x=>{const on=x===b;x.classList.toggle('is-selected',on);x.setAttribute('aria-pressed',String(on))});loadSlots();updateSubmit()});els.dateGrid.append(b)})}
+-function resetSlots(){state.time=null;els.timeGrid.hidden=true;els.timeGrid.replaceChildren();els.slotsLoading.hidden=true;els.emptyState.hidden=false;els.selectedDateLabel.textContent='ابتدا خدمت و روز را انتخاب کنید'}
+-async function loadSlots(){state.time=null;updatePayment();if(!state.service||!state.date){resetSlots();return}state.slotsController?.abort();const controller=new AbortController();state.slotsController=controller;const request=++state.slotsRequest;els.emptyState.hidden=true;els.timeGrid.hidden=true;els.slotsLoading.hidden=false;els.selectedDateLabel.textContent=`${state.date.jalali} — ظرفیت لحظه‌ای`;try{const p=new URLSearchParams({date:state.date.iso,service_id:state.service.id}),r=await fetch(`${appUrl('/api/slots.php')}?${p}`,{headers:{Accept:'application/json'},signal:controller.signal}),x=await r.json();if(request!==state.slotsRequest)return;if(!r.ok||!x.success)throw new Error(x.message||'دریافت ساعت‌ها ممکن نشد.');renderSlots(x.slots)}catch(e){if(e.name==='AbortError'||request!==state.slotsRequest)return;els.slotsLoading.hidden=true;els.emptyState.hidden=false;els.emptyState.querySelector('strong').textContent='ساعت آزادی پیدا نشد';els.emptyState.querySelector('p').textContent=e.message||'دوباره تلاش کنید.'}}
+-function renderSlots(slots){els.slotsLoading.hidden=true;els.timeGrid.replaceChildren();if(!slots.some(s=>s.available)){els.emptyState.hidden=false;els.emptyState.querySelector('strong').textContent='ظرفیت این روز تکمیل است';els.emptyState.querySelector('p').textContent='یک روز دیگر را انتخاب کنید.';return}slots.forEach(slot=>{const b=document.createElement('button');b.type='button';b.className='time-card';b.disabled=!slot.available;b.setAttribute('aria-pressed','false');const t=document.createElement('span');t.className='slot-time';t.textContent=slot.time;const s=document.createElement('span');s.className='slot-service';s.textContent=slot.service;const p=document.createElement('span');p.className='slot-price';p.textContent=slot.available?(slot.pricing_mode==='call'?(slot.price_label||'برای هماهنگی تماس بگیرید'):money(slot.price_toman)):(slot.state==='past'?'زمان گذشته':'رزرو شده');if(slot.state==='past'){b.classList.add('is-past');b.setAttribute('aria-label',`${slot.time}، زمان گذشته و غیرقابل رزرو`)}b.append(t,s,p);if(slot.available)b.addEventListener('click',()=>{state.time=slot;els.timeError.textContent='';els.timeGrid.querySelectorAll('.time-card').forEach(x=>{const on=x===b;x.classList.toggle('is-selected',on);x.setAttribute('aria-pressed',String(on))});updatePayment();updateSubmit()});els.timeGrid.append(b)});els.emptyState.hidden=true;els.timeGrid.hidden=false}
++function resetSlots(){state.time=null;if(els.serviceNote)els.serviceNote.hidden=true;els.timeGrid.hidden=true;els.timeGrid.replaceChildren();els.slotsLoading.hidden=true;els.emptyState.hidden=false;els.selectedDateLabel.textContent='ابتدا خدمت و روز را انتخاب کنید'}
++async function loadSlots(){state.time=null;state.slotWindows='';updatePayment();if(!state.service||!state.date){resetSlots();return}state.slotsController?.abort();const controller=new AbortController();state.slotsController=controller;const request=++state.slotsRequest;els.emptyState.hidden=true;els.timeGrid.hidden=true;els.slotsLoading.hidden=false;els.selectedDateLabel.textContent=`${state.date.jalali} — ${serviceWindowsText(state.slotWindows)||'ظرفیت لحظه‌ای'}`;try{updateServiceNote();const p=new URLSearchParams({date:state.date.iso,service_id:state.service.id}),r=await fetch(`${appUrl('/api/slots.php')}?${p}`,{headers:{Accept:'application/json'},signal:controller.signal}),x=await r.json();if(request!==state.slotsRequest)return;if(!r.ok||!x.success)throw new Error(x.message||'دریافت ساعت‌ها ممکن نشد.');state.slotWindows=(x.windows||[]).map(w=>`${w.start}-${w.end}`).join(',');els.selectedDateLabel.textContent=`${state.date.jalali} — ${serviceWindowsText(state.slotWindows)||'ظرفیت لحظه‌ای'}`;renderSlots(x.slots,x)}catch(e){if(e.name==='AbortError'||request!==state.slotsRequest)return;els.slotsLoading.hidden=true;els.timeGrid.hidden=true;setEmptyState('ساعت آزادی پیدا نشد',e.message||'دوباره تلاش کنید.')}}
++function setEmptyState(title,message){els.emptyState.hidden=false;els.emptyState.querySelector('strong').textContent=title;els.emptyState.querySelector('p').textContent=message}
++function serviceWindowsText(list){const seen=[];String(list||'').split(',').forEach(part=>{if(part&&!seen.includes(part))seen.push(part)});return faDigits(seen.map(item=>{const[start,end]=item.split('-');return`${en(start)} تا ${en(end)}`}).join(' و '))}
++function updateServiceNote(info){const note=els.serviceNote;if(!note)return;const source=info&&info.service?info.service:(info||state.service);if(!source){note.hidden=true;note.textContent='';return}const parts=[];if(source.time_note)parts.push(source.time_note);else{if(source.duration_minutes)parts.push(`هر نوبت ${nf.format(source.duration_minutes)} دقیقه`);if(source.allowed_time_ranges_label)parts.push(`فقط بین ${source.allowed_time_ranges_label} قابل رزرو است`)}if(info&&info.slot_interval_minutes)parts.push(`ساعت‌های آزاد با گام ${nf.format(info.slot_interval_minutes)} دقیقه نمایش داده می‌شوند`);note.textContent=parts.filter(Boolean).join('؛ ')+(parts.filter(Boolean).length?'.':'');note.hidden=!parts.filter(Boolean).length}
++function renderSlots(slots,info){els.slotsLoading.hidden=true;els.timeGrid.replaceChildren();updateServiceNote(info);
++if(!slots.length){const label=info?info.allowed_time_ranges_label:null;if(label)setEmptyState('بازه ساعتی این خدمت','این خدمت فقط بین '+label+' قابل رزرو است و این روز با ساعات کاری هم‌پوشانی ندارد.');else setEmptyState('ساعت آزادی پیدا نشد','در این روز ساعت کاری برای رزرو تعریف نشده است.');els.timeGrid.hidden=true;return}
++if(!slots.some(s=>s.available)){if(slots.every(s=>s.is_past))setEmptyState('ساعت‌های این روز گذشته است','یک روز دیگر را انتخاب کنید.');else setEmptyState('ظرفیت این روز تکمیل است','یک روز دیگر را انتخاب کنید.');els.timeGrid.hidden=true;return}let lastWindow='';slots.forEach(slot=>{const windowKey=`${slot.window_start||''}-${slot.window_end||''}`;if(windowKey!=='-'&&windowKey!==lastWindow&&(info&&info.has_time_restriction||new Set(slots.map(s=>`${s.window_start||''}-${s.window_end||''}`)).size>1)){lastWindow=windowKey;const caption=document.createElement('div');caption.className='slot-window';const label=document.createElement('strong');label.textContent=`بازه ${slot.window_label||((slot.window_start||'')+' تا '+(slot.window_end||''))}`;caption.append(label);if(slot.has_time_restriction){const tag=document.createElement('span');tag.className='slot-window-tag';tag.textContent='محدود به ساعات خدمت';caption.append(tag)}const duration=Number(slot.duration_minutes)||0;if(duration){const len=document.createElement('span');len.className='slot-window-length';len.textContent=`هر نوبت ${nf.format(duration)} دقیقه`;caption.append(len)}els.timeGrid.append(caption)}const b=document.createElement('button');b.type='button';b.className='time-card';b.disabled=!slot.available;b.setAttribute('aria-pressed','false');const t=document.createElement('span');t.className='slot-time';t.textContent=slot.time;if(slot.end_time){const until=document.createElement('small');until.className='slot-until';until.textContent=`تا ${slot.end_time}`;t.append(until)}const s=document.createElement('span');s.className='slot-service';s.textContent=slot.service;const p=document.createElement('span');p.className='slot-price';p.textContent=slot.available?(slot.pricing_mode==='call'?(slot.price_label||'برای هماهنگی تماس بگیرید'):money(slot.price_toman)):(slot.state==='past'?'زمان گذشته':'رزرو شده');if(slot.state==='past'){b.classList.add('is-past');b.setAttribute('aria-label',`${slot.time}، زمان گذشته و غیرقابل رزرو`)}b.append(t,s,p);if(slot.available)b.addEventListener('click',()=>{state.time=slot;els.timeError.textContent='';els.timeGrid.querySelectorAll('.time-card').forEach(x=>{const on=x===b;x.classList.toggle('is-selected',on);x.setAttribute('aria-pressed',String(on))});updatePayment();updateSubmit()});els.timeGrid.append(b)});els.emptyState.hidden=true;els.timeGrid.hidden=false}
+ function configurePayment(payment){const card=payment.card_transfer||{},customLogo=typeof card.logo_url==='string'?card.logo_url:'',isSepah=/^589210/.test(card.card_number||''),showLogo=!!customLogo||isSepah;els.cardHolder.textContent=card.card_holder||'—';els.cardLabel.textContent=card.card_label||'کارت‌بانکی';els.maskedCard.textContent=mask(card.card_number||'');if(els.bankLogo){els.bankLogo.src=customLogo||appUrl('/assets/banks/sepah.png');els.bankLogo.alt=customLogo?`لوگوی ${card.card_label||'کارت بانکی'}`:'بانک سپه';els.bankLogo.hidden=!showLogo}if(els.bankFallback)els.bankFallback.hidden=showLogo;els.baleMethod.hidden=!payment.bale_pay?.enabled;selectMethod('card_transfer')}
+ function selectMethod(method){if(method==='bale_pay'&&!state.config?.payment?.bale_pay?.enabled)return;state.paymentMethod=method;[els.cardMethod,els.baleMethod].forEach(b=>{const on=b.dataset.method===method;b.classList.toggle('is-selected',on);b.setAttribute('aria-checked',String(on))});if(method==='bale_pay')clearReceipt(true);updatePayment();updateSubmit()}
+ function updatePayment(){const price=state.time?.price_toman||state.service?.price_toman||0,pricingMode=state.time?.pricing_mode||state.service?.pricing_mode||'fixed',deposit=state.time?.deposit_toman??state.service?.deposit_toman??0,required=deposit>0,cardReady=!!state.config?.payment?.card_transfer?.enabled,baleReady=!!state.config?.payment?.bale_pay?.enabled,card=required&&state.paymentMethod==='card_transfer',bale=required&&state.paymentMethod==='bale_pay';els.servicePrice.textContent=pricingMode==='call'?'برای هماهنگی تماس بگیرید':money(price);els.depositPrice.textContent=money(deposit);els.rialAmount.textContent=nf.format(deposit*10);els.paymentMethods.hidden=!required;els.paymentNotConfigured.hidden=required&&(cardReady||baleReady);els.paymentNotConfigured.textContent=required?'هیچ روش پرداخت فعالی تنظیم نشده است.':(pricingMode==='call'?'هزینه این خدمت پس از تماس و هماهنگی مشخص می‌شود؛ درخواست بدون پرداخت ثبت خواهد شد.':'برای این خدمت بیعانه فعال نیست؛ درخواست بدون پرداخت ثبت می‌شود.');els.bankContent.hidden=!card||!cardReady;els.transferBox.hidden=!card||!cardReady;els.paymentNotice.hidden=!card||!cardReady;els.uploaderWrap.hidden=!card||!cardReady;els.baleInfo.hidden=!bale||!baleReady;if(!card)clearReceipt(true,false)}
+diff -ru a/assets/styles.css b/assets/styles.css
+--- a/assets/styles.css	2026-09-11 00:00:00.000000000 +0000
++++ b/assets/styles.css	2026-10-09 21:31:21.141626372 +0000
+@@ -507,3 +507,15 @@
+   html { scroll-behavior: auto; }
+   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+ }
++
++/* Service time restriction + flexible duration (half-hour / two-hour services) */
++.service-note { margin: 10px 0 0; padding: 9px 12px; border: 1px solid rgba(198,146,73,.28); border-radius: 11px; color: #5c5347; background: #fdf9f2; font-size: 12px; font-weight: 700; line-height: 1.9; }
++.service-card .service-hours { grid-column: 1/-1; margin-top: 3px; color: rgba(22,21,19,.6); font-size: 11.5px; font-weight: 750; font-style: normal; line-height: 1.7; }
++.slot-window { grid-column: 1/-1; margin-top: 4px; padding: 7px 11px; border: 1px solid rgba(22,21,19,.09); border-radius: 9px; display: flex; align-items: center; flex-wrap: wrap; gap: 7px; background: rgba(22,21,19,.035); }
++.slot-window:first-child { margin-top: 0; }
++.slot-window strong { direction: rtl; color: var(--ink); font-size: 12.5px; font-weight: 900; }
++.slot-window-tag { padding: 2px 8px; border-radius: 99px; color: #fff; background: var(--brass); font-size: 10px; font-weight: 850; }
++.slot-window-length { margin-inline-start: auto; color: rgba(22,21,19,.55); font-size: 11px; font-weight: 750; }
++.time-card .slot-time small.slot-until { display: block; direction: ltr; margin-top: 3px; color: rgba(22,21,19,.55); font-size: 11px; font-weight: 750; text-align: right; }
++.time-card.is-selected .slot-time small.slot-until { color: rgba(255,255,255,.85); }
++.time-card.is-past .slot-time small.slot-until { color: #777; }
+diff -ru a/database/archive-schema.json b/database/archive-schema.json
+--- a/database/archive-schema.json	2026-09-11 00:00:00.000000000 +0000
++++ b/database/archive-schema.json	2026-10-09 21:23:42.405626372 +0000
+@@ -1,362 +1 @@
+-{
+-  "activity_logs": {
+-    "columns": [
+-      "id",
+-      "admin_id",
+-      "actor_type",
+-      "action",
+-      "entity_type",
+-      "entity_id",
+-      "old_values",
+-      "new_values",
+-      "ip_address",
+-      "user_agent",
+-      "created_at"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  },
+-  "admins": {
+-    "columns": [
+-      "id",
+-      "name",
+-      "username",
+-      "password_hash",
+-      "role",
+-      "active",
+-      "must_change_password",
+-      "last_login_at",
+-      "created_at",
+-      "updated_at"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  },
+-  "appointments": {
+-    "columns": [
+-      "id",
+-      "tracking_code",
+-      "customer_id",
+-      "service_id",
+-      "appointment_date",
+-      "start_time",
+-      "end_time",
+-      "timezone",
+-      "status",
+-      "status_reason",
+-      "status_updated_at",
+-      "status_updated_by",
+-      "payment_method",
+-      "service_name_snapshot",
+-      "price_toman_snapshot",
+-      "deposit_toman_snapshot",
+-      "notes",
+-      "created_at",
+-      "updated_at",
+-      "auto_confirmed"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  },
+-  "bale_payment_intents": {
+-    "columns": [
+-      "id",
+-      "public_id",
+-      "status_token_hash",
+-      "link_code",
+-      "name",
+-      "phone",
+-      "service_id",
+-      "appointment_date",
+-      "start_time",
+-      "end_time",
+-      "service_name_snapshot",
+-      "price_toman_snapshot",
+-      "deposit_toman_snapshot",
+-      "amount_rial",
+-      "status",
+-      "chat_id",
+-      "bale_user_id",
+-      "charge_id",
+-      "appointment_id",
+-      "guard_id",
+-      "failure_reason",
+-      "expires_at",
+-      "linked_at",
+-      "paid_at",
+-      "finalized_at",
+-      "created_at",
+-      "updated_at"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  },
+-  "blocked_times": {
+-    "columns": [
+-      "id",
+-      "starts_at",
+-      "ends_at",
+-      "reason",
+-      "created_by",
+-      "created_at",
+-      "block_type",
+-      "updated_at"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  },
+-  "booking_guards": {
+-    "columns": [
+-      "id",
+-      "phone_hash",
+-      "hour_bucket",
+-      "appointment_id",
+-      "created_at"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  },
+-  "business_hours": {
+-    "columns": [
+-      "id",
+-      "day_of_week",
+-      "shift_start",
+-      "shift_end",
+-      "active",
+-      "created_at",
+-      "updated_at",
+-      "slot_interval_minutes"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  },
+-  "customers": {
+-    "columns": [
+-      "id",
+-      "name",
+-      "phone",
+-      "email",
+-      "notes",
+-      "tags",
+-      "is_vip",
+-      "created_at",
+-      "updated_at"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  },
+-  "notifications": {
+-    "columns": [
+-      "id",
+-      "admin_id",
+-      "type",
+-      "title",
+-      "body",
+-      "entity_type",
+-      "entity_id",
+-      "read_at",
+-      "created_at"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  },
+-  "payment_receipts": {
+-    "columns": [
+-      "id",
+-      "payment_id",
+-      "appointment_id",
+-      "customer_id",
+-      "storage_path",
+-      "original_name",
+-      "mime_type",
+-      "size_bytes",
+-      "status",
+-      "is_suspicious",
+-      "review_note",
+-      "reviewed_by",
+-      "reviewed_at",
+-      "created_at",
+-      "updated_at",
+-      "file_deleted_at",
+-      "file_delete_reason"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  },
+-  "payments": {
+-    "columns": [
+-      "id",
+-      "appointment_id",
+-      "customer_id",
+-      "amount_toman",
+-      "type",
+-      "method",
+-      "status",
+-      "reference_code",
+-      "approved_by",
+-      "approved_at",
+-      "created_at",
+-      "updated_at"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  },
+-  "rate_limits": {
+-    "columns": [
+-      "action",
+-      "subject_hash",
+-      "window_started_at",
+-      "request_count",
+-      "blocked_until",
+-      "updated_at"
+-    ],
+-    "primary_key": [
+-      "action",
+-      "subject_hash"
+-    ],
+-    "auto_increment": false
+-  },
+-  "schedule_overrides": {
+-    "columns": [
+-      "id",
+-      "override_date",
+-      "is_closed",
+-      "shift_start",
+-      "shift_end",
+-      "slot_interval_minutes",
+-      "note",
+-      "created_by",
+-      "created_at",
+-      "updated_at"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  },
+-  "schema_migrations": {
+-    "columns": [
+-      "version",
+-      "applied_at"
+-    ],
+-    "primary_key": [
+-      "version"
+-    ],
+-    "auto_increment": false
+-  },
+-  "security_events": {
+-    "columns": [
+-      "id",
+-      "event_type",
+-      "subject_hash",
+-      "severity",
+-      "details",
+-      "ip_address",
+-      "created_at"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  },
+-  "services": {
+-    "columns": [
+-      "id",
+-      "name",
+-      "price_toman",
+-      "deposit_percent",
+-      "duration_minutes",
+-      "buffer_minutes",
+-      "description",
+-      "image_path",
+-      "active",
+-      "deleted_at",
+-      "created_at",
+-      "updated_at",
+-      "pricing_mode"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  },
+-  "settings": {
+-    "columns": [
+-      "setting_key",
+-      "setting_value",
+-      "value_type",
+-      "updated_by",
+-      "updated_at"
+-    ],
+-    "primary_key": [
+-      "setting_key"
+-    ],
+-    "auto_increment": false
+-  },
+-  "sms_logs": {
+-    "columns": [
+-      "id",
+-      "appointment_id",
+-      "customer_id",
+-      "purpose",
+-      "idempotency_key",
+-      "provider",
+-      "recipient",
+-      "message",
+-      "provider_message_id",
+-      "status",
+-      "attempt_count",
+-      "max_attempts",
+-      "next_retry_at",
+-      "last_attempt_at",
+-      "error_code",
+-      "error_message",
+-      "created_at",
+-      "updated_at"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  },
+-  "waiting_list": {
+-    "columns": [
+-      "id",
+-      "customer_id",
+-      "service_id",
+-      "preferred_date_from",
+-      "preferred_date_to",
+-      "preferred_time_from",
+-      "preferred_time_to",
+-      "status",
+-      "created_at",
+-      "updated_at"
+-    ],
+-    "primary_key": [
+-      "id"
+-    ],
+-    "auto_increment": true
+-  }
+-}
++{"activity_logs":{"columns":["id","admin_id","actor_type","action","entity_type","entity_id","old_values","new_values","ip_address","user_agent","created_at"],"primary_key":["id"],"auto_increment":true},"admins":{"columns":["id","name","username","password_hash","role","active","must_change_password","last_login_at","created_at","updated_at"],"primary_key":["id"],"auto_increment":true},"appointments":{"columns":["id","tracking_code","customer_id","service_id","appointment_date","start_time","end_time","timezone","status","status_reason","status_updated_at","status_updated_by","payment_method","service_name_snapshot","price_toman_snapshot","deposit_toman_snapshot","notes","created_at","updated_at","auto_confirmed"],"primary_key":["id"],"auto_increment":true},"bale_payment_intents":{"columns":["id","public_id","status_token_hash","link_code","name","phone","service_id","appointment_date","start_time","end_time","service_name_snapshot","price_toman_snapshot","deposit_toman_snapshot","amount_rial","status","chat_id","bale_user_id","charge_id","appointment_id","guard_id","failure_reason","expires_at","linked_at","paid_at","finalized_at","created_at","updated_at"],"primary_key":["id"],"auto_increment":true},"blocked_times":{"columns":["id","starts_at","ends_at","reason","created_by","created_at","block_type","updated_at"],"primary_key":["id"],"auto_increment":true},"booking_guards":{"columns":["id","phone_hash","hour_bucket","appointment_id","created_at"],"primary_key":["id"],"auto_increment":true},"business_hours":{"columns":["id","day_of_week","shift_start","shift_end","active","created_at","updated_at","slot_interval_minutes"],"primary_key":["id"],"auto_increment":true},"customers":{"columns":["id","name","phone","email","notes","tags","is_vip","created_at","updated_at"],"primary_key":["id"],"auto_increment":true},"notifications":{"columns":["id","admin_id","type","title","body","entity_type","entity_id","read_at","created_at"],"primary_key":["id"],"auto_increment":true},"payment_receipts":{"columns":["id","payment_id","appointment_id","customer_id","storage_path","original_name","mime_type","size_bytes","status","is_suspicious","review_note","reviewed_by","reviewed_at","created_at","updated_at","file_deleted_at","file_delete_reason"],"primary_key":["id"],"auto_increment":true},"payments":{"columns":["id","appointment_id","customer_id","amount_toman","type","method","status","reference_code","approved_by","approved_at","created_at","updated_at"],"primary_key":["id"],"auto_increment":true},"rate_limits":{"columns":["action","subject_hash","window_started_at","request_count","blocked_until","updated_at"],"primary_key":["action","subject_hash"],"auto_increment":false},"schedule_overrides":{"columns":["id","override_date","is_closed","shift_start","shift_end","slot_interval_minutes","note","created_by","created_at","updated_at"],"primary_key":["id"],"auto_increment":true},"schema_migrations":{"columns":["version","applied_at"],"primary_key":["version"],"auto_increment":false},"security_events":{"columns":["id","event_type","subject_hash","severity","details","ip_address","created_at"],"primary_key":["id"],"auto_increment":true},"services":{"columns":["id","name","price_toman","deposit_percent","duration_minutes","buffer_minutes","description","image_path","active","deleted_at","created_at","updated_at","pricing_mode","allowed_time_ranges"],"primary_key":["id"],"auto_increment":true},"settings":{"columns":["setting_key","setting_value","value_type","updated_by","updated_at"],"primary_key":["setting_key"],"auto_increment":false},"sms_logs":{"columns":["id","appointment_id","customer_id","purpose","idempotency_key","provider","recipient","message","provider_message_id","status","attempt_count","max_attempts","next_retry_at","last_attempt_at","error_code","error_message","created_at","updated_at"],"primary_key":["id"],"auto_increment":true},"waiting_list":{"columns":["id","customer_id","service_id","preferred_date_from","preferred_date_to","preferred_time_from","preferred_time_to","status","created_at","updated_at"],"primary_key":["id"],"auto_increment":true}}
+diff -ru a/database/schema.sql b/database/schema.sql
+--- a/database/schema.sql	2026-09-11 00:00:00.000000000 +0000
++++ b/database/schema.sql	2026-10-09 21:23:37.105626372 +0000
+@@ -50,7 +50,10 @@
+     `active` TINYINT(1) NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
+     `deleted_at` VARCHAR(32),
+     `created_at` VARCHAR(32) NOT NULL,
+-    `updated_at` VARCHAR(32) NOT NULL
++    `updated_at` VARCHAR(32) NOT NULL,
++    -- NULL/empty = no restriction: the service uses every published working hour.
++    -- JSON list of daily windows, e.g. [{"start":"10:00","end":"14:00"},{"start":"16:00","end":"18:00"}]
++    `allowed_time_ranges` LONGTEXT
+ ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+ 
+ CREATE INDEX idx_services_active ON services(active, deleted_at);
+diff -ru a/docs/SERVICE-TIME-RESTRICTIONS.fa.md b/docs/SERVICE-TIME-RESTRICTIONS.fa.md
+--- a/docs/SERVICE-TIME-RESTRICTIONS.fa.md	2026-10-09 21:52:53.909626372 +0000
++++ b/docs/SERVICE-TIME-RESTRICTIONS.fa.md	2026-10-09 21:50:22.765626372 +0000
+@@ -0,0 +1,298 @@
++# محدودیت ساعتی خدمت و مدت‌زمان انعطاف‌پذیر (نسخه ساختار ۱۷)
++
++این سند قابلیت‌های اضافه‌شده به بخش «خدمات» را توضیح می‌دهد:
++
++1. **محدودیت ساعتی برای هر خدمت** — هر خدمت می‌تواند یک یا چند بازه ساعتی مجاز داشته باشد (مثلاً «ماساژ تخصصی» فقط ۱۰:۰۰ تا ۱۴:۰۰).
++2. **مدت‌زمان انعطاف‌پذیر** — `duration_minutes` با گزینه‌های آماده ۳۰/۶۰/۹۰/۱۲۰ دقیقه و ورود دستی؛ خدمت نیم‌ساعته با گام نیم‌ساعت و خدمت دوساعته با گام دوساعت نمایش داده می‌شود.
++3. **منطق یکپارچه ساخت اسلات** — ساعات کاری روز × محدودیت ساعتی خدمت × (مدت + بافر).
++
++---
++
++## ۱) تغییر دیتابیس
++
++یک ستون جدید به جدول `services` اضافه شد:
++
++```sql
++ALTER TABLE `services`
++    ADD COLUMN `allowed_time_ranges` LONGTEXT NULL;
++```
++
++مقدار این ستون یک فهرست JSON از بازه‌های ساعتی **روزانه** است:
++
++```json
++[
++  {"start": "10:00", "end": "14:00"},
++  {"start": "16:00", "end": "18:00"}
++]
++```
++
++| مقدار ستون | معنی |
++|---|---|
++| `NULL` یا فهرست خالی | خدمت **محدودیت ساعتی ندارد** و مثل قبل از تمام ساعات کاری استفاده می‌کند |
++| فهرست یک یا چند بازه | خدمت فقط داخل اشتراک این بازه‌ها با ساعات کاری آن روز قابل رزرو است |
++
++قواعد ذخیره‌شده:
++
++- فرمت هر ساعت `HH:MM` و معتبر (`00:00` تا `23:59`)؛ رقم فارسی/عربی به رقم لاتین تبدیل می‌شود.
++- `start < end`؛ بازه‌ای که از نیمه‌شب عبور کند پشتیبانی نمی‌شود (مثل خود شیفت‌های کاری که `shift_start < shift_end` دارند). چنین خدمتی را به دو بازه در دو روز کاری تقسیم کنید.
++- بازه‌های هم‌پوشان یا چسبیده **merge** می‌شوند (`10–12` و `11–14` → `10–14`) تا اسلات تکراری ساخته نشود.
++- حداکثر ۶ بازه برای هر خدمت (`ScheduleRules::MAX_TIME_RANGES`).
++- پایان بازه **انحصاری** است: در بازه `10:00–14:00` آخرین شروع ممکن `13:00` است (برای خدمت ۶۰ دقیقه‌ای)، چون نوبت باید کامل داخل بازه تمام شود.
++
++`database/schema.sql` (نصب تازه) و `database/archive-schema.json` (قالب پشتیبان/بازیابی) هم‌زمان به‌روز شدند؛ نسخه ساختار از **۱۶ به ۱۷** تغییر کرد.
++
++---
++
++## ۲) راه‌های ارتقا
++
++### الف) خودکار (پیشنهادی)
++بعد از جایگزینی کد، **اولین درخواست** به سایت ارتقا را انجام می‌دهد: `app/bootstrap.php` قبل از `Database::assertReady()` متد `App\SchemaUpgrades::ensure()` را صدا می‌زند. این ارتقا:
++
++- فقط **اضافی** است (ADD COLUMN + ثبت نسخه ۱۷)؛ هیچ جدول، ستون یا رکوردی حذف یا بازنویسی نمی‌شود.
++- **idempotent** است؛ اجرای دوم هیچ کاری نمی‌کند.
++- داخل `Database::exclusive()` اجرا می‌شود تا با بازیابی/نگهداری هم‌زمان تداخل نکند.
++
++برای غیرفعال‌کردن ارتقای خودکار (مثلاً وقتی کاربر MySQL حق `ALTER` ندارد) متغیر محیطی `DB_AUTO_UPGRADE=0` را تنظیم کنید؛ در این حالت سایت با پیام روشن «دستور `php scripts/upgrade-schema.php` را اجرا کنید» متوقف می‌شود و جزئیات در `storage/logs/app-*.log` ثبت می‌گردد.
++
++### ب) اسکریپت CLI
++
++```bash
++php scripts/upgrade-schema.php
++```
++
++خروجی نمونه (اجرای واقعی):
++
++```json
++{
++    "ok": true,
++    "version_before": 16,
++    "version_after": 17,
++    "applied": ["services.allowed_time_ranges", "schema_migrations:17"],
++    "services_columns": ["id","name","price_toman","pricing_mode","deposit_percent","duration_minutes","buffer_minutes","description","image_path","active","deleted_at","created_at","updated_at","allowed_time_ranges"]
++}
++```
++
++### ج) SQL دستی
++فایل `migration/2026-10-10-service-time-restrictions-v17.sql` همان دو دستور را به‌صورت idempotent دارد (برای phpMyAdmin/MySQL CLI).
++
++### د) پشتیبان‌های نسخه ۱۶
++فایل‌های `*.mbbackup` که با نسخه ۱۶ ساخته شده‌اند ستون جدید را ندارند، بنابراین مستقیم قابل بازیابی نیستند و با پیام راهنما رد می‌شوند:
++
++> این پشتیبان با نسخه ۱۶ ساخته شده است؛ برای نسخه ۱۷ با دستور `php scripts/upgrade-archive.php` تبدیلش کنید.
++
++تبدیل آفلاین (بدون دیتابیس):
++
++```bash
++php scripts/upgrade-archive.php migration/source-v16.mbbackup migration/source-v17.mbbackup
++```
++
++- مقدارها دست‌نخورده می‌مانند؛ ستون جدید برای همه خدمت‌ها `NULL` (= بدون محدودیت ساعتی) پر می‌شود.
++- `schema_migrations` یک ردیف نسخه ۱۷ می‌گیرد (چون `DataArchive::load()` بعد از import نسخه را دوباره بررسی می‌کند).
++- هر دو checksum (کل فایل و هر جدول) دوباره محاسبه می‌شوند؛ نتیجه `DataArchive::inspect()` را پاس می‌کند و با `php scripts/migrate-mysql.php <file>` یا از پنل قابل بازیابی است.
++- اثر انگشت جدول `services` (تعداد + SHA-256) قبل و بعد از تبدیل یکسان می‌ماند، چون `allowed_time_ranges` در انتهای فهرست ستون‌ها قرار گرفته است.
++
++> نکته عملیاتی: تا وقتی ارتقای ساختار انجام نشده، پشتیبان‌گیری جدید ممکن نیست (`DataArchive::assertSchema` ستون‌ها را با نسخه ۱۷ مقایسه می‌کند). پس ترتیب درست این است: **به‌روزرسانی کد → ارتقای ساختار → پشتیبان‌گیری تازه**.
++
++---
++
++## ۳) منطق ساخت اسلات
++
++مسیر محاسبه در `app/AvailabilityService.php::getSlots()`:
++
++1. خدمت فعال خوانده می‌شود (`assertBookable`) و `duration_minutes` + `buffer_minutes` → `occupiedMinutes`.
++2. `ScheduleRules::normalizeTimeRanges()` مقدار `allowed_time_ranges` را اعتبارسنجی، مرتب و merge می‌کند.
++3. `workingShifts($date)` ساعات کاری روز را می‌دهد (override تاریخ > برنامه هفتگی؛ روز تعطیل → بدون اسلات).
++4. `ScheduleRules::intersectWindows($shifts, $allowed)` **اشتراک** ساعات کاری با بازه‌های خدمت را حساب می‌کند. اگر خدمت محدودیت نداشته باشد، همان شیفت‌ها بدون تغییر برمی‌گردند.
++5. برای هر پنجره، `ScheduleRules::slotInterval()` گام شروع‌ها را تعیین می‌کند و `ScheduleRules::startTimes()` شروع‌ها را می‌سازد؛ شرط پایان مثل قبل `start + duration + buffer ≤ end` است.
++6. گذشته‌بودن، تداخل با نوبت/بلاک/فاکتور بله و `pricing_mode = call` دقیقاً با منطق قبلی بررسی می‌شوند.
++
++### گام اسلات‌ها (`slotInterval`)
++
++```php
++ScheduleRules::slotInterval(?int $shiftInterval, int $durationMinutes, bool $restricted): int
++```
++
++| حالت | گام | دلیل |
++|---|---|---|
++| بدون محدودیت ساعتی | `slot_interval_minutes` همان شیفت | رفتار فعلی دست‌نخورده می‌ماند؛ شبکه اسلات پنل مدیریت و فرم عمومی یکسان می‌ماند |
++| با محدودیت ساعتی | برابر `duration_minutes` خدمت | پنجره متعلق به خود خدمت است؛ خدمت ۳۰ دقیقه‌ای نیم‌ساعتی و خدمت ۱۲۰ دقیقه‌ای دوساعته نمایش داده می‌شود |
++
++### مثال‌های واقعی (ساعات کاری ۰۹:۰۰–۱۸:۰۰ با گام ۶۰ دقیقه)
++
++| خدمت | مدت | بافر | محدودیت ساعتی | اسلات‌های تولیدشده |
++|---|---|---|---|---|
++| اصلاح سر | ۶۰ | ۰ | ندارد | ۰۹:۰۰ … ۱۷:۰۰ (۹ اسلات ساعتی، مثل قبل) |
++| ماساژ تخصصی | ۶۰ | ۰ | ۱۰–۱۴ | ۱۰:۰۰، ۱۱:۰۰، ۱۲:۰۰، ۱۳:۰۰ |
++| اپیلاسیون نیم‌ساعته | ۳۰ | ۰ | ۱۰–۱۲ و ۱۶–۱۸ | ۱۰:۰۰، ۱۰:۳۰، ۱۱:۰۰، ۱۱:۳۰ ‖ ۱۶:۰۰، ۱۶:۳۰، ۱۷:۰۰، ۱۷:۳۰ |
++| کراتینه دوساعته | ۱۲۰ | ۱۵ | ۱۰–۱۶ | ۱۰:۰۰–۱۲:۰۰ و ۱۲:۰۰–۱۴:۰۰ (۱۴:۰۰ رد می‌شود چون ۱۴:۰۰+۲:۱۵ از ۱۶:۰۰ بیرون می‌زند) |
++| با بافر | ۶۰ | ۳۰ | ۱۰–۱۳ | ۱۰:۰۰، ۱۱:۰۰ (۱۲:۰۰ رد می‌شود: ۱۲:۰۰+۱:۳۰ > ۱۳:۰۰) |
++| خارج از ساعات کاری | ۶۰ | ۰ | ۱۹–۲۱ | هیچ اسلاتی ساخته نمی‌شود و `capacityStatus` برابر `closed` است |
++
++---
++
++## ۴) پنل مدیریت خدمات (`/zpanel/catalog.php`)
++
++### فرم افزودن/ویرایش خدمت
++- **مدت خدمت**: انتخاب از گزینه‌های آماده `۳۰ دقیقه (نیم‌ساعت)`، `۶۰ دقیقه (یک ساعت)`، `۹۰ دقیقه (یک و نیم ساعت)`، `۱۲۰ دقیقه (دو ساعت)` و `مدت دلخواه…`. با انتخاب «مدت دلخواه» فیلد عددی ۵ تا ۷۲۰ دقیقه (گام ۵) باز می‌شود؛ تایپ عدد دلخواه، انتخابگر را به‌صورت خودکار روی «مدت دلخواه» می‌گذارد.
++- زیر فیلد مدت، یک توضیح زنده فارسی نمایش داده می‌شود که اثر مدت و بافر بر گام ساعت‌های آزاد را توضیح می‌دهد.
++- **محدودیت ساعتی**: چک‌باکس «این خدمت محدود به ساعات خاصی است». با فعال‌شدن، یک بازه پیش‌فرض (۱۰:۰۰ تا ۱۴:۰۰) اضافه می‌شود و می‌توان تا ۶ بازه افزود یا حذف کرد. هر ردیف دو ورودی `type="time"` (با `step="900"`) دارد و یک پیش‌نمایش زنده فارسی زیر آن نوشته می‌شود.
++- اعتبارسنجی سمت کلید: خالی‌بودن هر دو ساعت، فرمت نامعتبر `HH:MM`، و `start ≥ end` قبل از ارسال جلوی فرم را می‌گیرند و پیام فارسی در toast نمایش داده می‌شود.
++- **اعتبارسنجی سمت سرور** (`admin/api/catalog.php::normalizeAllowedTimeRanges`) مستقل از مرورگر اجرا می‌شود و همان موارد را با کد `422` رد می‌کند؛ مقدار نهایی به‌صورت JSON نرمال‌شده (مرتب + merge شده) ذخیره می‌شود.
++- ثبت تغییرات در `Audit::log` با کلید `allowed_time_ranges` هم اضافه شد.
++
++### جدول خدمات
++ستون جدید «ساعت‌های مجاز» اضافه شد: بازه‌ها با برچسب سبز و رقم فارسی (مثلاً `۱۰:۰۰ تا ۱۲:۰۰ و ۱۶:۰۰ تا ۱۸:۰۰`) و برای خدمت بدون محدودیت عبارت «تمام ساعات کاری».
++
++---
++
++## ۵) فرم رزرو عمومی
++
++- روی هر کارت خدمت، علاوه بر مدت (با برچسب خوانا مثل «۲ ساعت» یا «۳۰ دقیقه»)، یک خط «ساعت مجاز: …» یا «در تمام ساعات کاری» نمایش داده می‌شود.
++- زیر بخش انتخاب خدمت، یک یادداشت زنده (`#serviceNote`) مدت، بافر، بازه‌های مجاز و گام ساعت‌های آزاد را توضیح می‌دهد.
++- اسلات‌ها **گروه‌بندی‌شده بر اساس بازه** رندر می‌شوند: قبل از هر پنجره یک نوار «بازه ۱۰:۰۰ تا ۱۲:۰۰» با برچسب «محدود به ساعات خدمت» و «هر نوبت ۳۰ دقیقه» قرار می‌گیرد. برای خدمت بدون محدودیت و تک‌پنجره، هیچ نوار اضافی نمایش داده نمی‌شود تا ظاهر قبلی حفظ شود.
++- هر کارت ساعت، ساعت پایان نوبت را هم نشان می‌دهد (`10:00 تا 10:30`).
++- حالت‌های خالی تفکیک شدند: «بازه ساعتی این خدمت با ساعات کاری هم‌پوشانی ندارد»، «ساعت‌های این روز گذشته است»، «ظرفیت این روز تکمیل است» و خطای دریافت ساعت‌ها.
++- اسلات‌های گذشته و رزروشده مثل قبل غیرفعال/خاکستری می‌مانند؛ `pricing_mode = call` هم بدون تغییر کار می‌کند.
++- همه متن‌ها فارسی و چیدمان کل صفحات `dir="rtl"` است.
++
++---
++
++## ۶) قرارداد API
++
++### `GET /api/config.php`
++به هر خدمت این کلیدها اضافه شد:
++
++```json
++{
++  "id": 3,
++  "name": "اپیلاسیون نیم‌ساعته",
++  "duration_minutes": 30,
++  "buffer_minutes": 0,
++  "duration_label": "۳۰ دقیقه",
++  "allowed_time_ranges": [{"start": "10:00", "end": "12:00"}, {"start": "16:00", "end": "18:00"}],
++  "allowed_time_ranges_label": "۱۰:۰۰ تا ۱۲:۰۰ و ۱۶:۰۰ تا ۱۸:۰۰",
++  "time_note": "هر نوبت ۳۰ دقیقه؛ فقط بین ۱۰:۰۰ تا ۱۲:۰۰ و ۱۶:۰۰ تا ۱۸:۰۰ قابل رزرو است.",
++  "pricing_mode": "fixed",
++  "price_toman": 180000,
++  "deposit_toman": 0
++}
++```
++
++### `GET /api/slots.php?date=YYYY-MM-DD&service_id=N`
++علاوه بر `slots`، این کلیدها اضافه شدند (خروجی واقعی):
++
++```json
++{
++  "success": true,
++  "date": "2026-10-11",
++  "slot_interval_minutes": 30,
++  "has_time_restriction": true,
++  "allowed_time_ranges_label": "۱۰:۰۰ تا ۱۲:۰۰ و ۱۶:۰۰ تا ۱۸:۰۰",
++  "windows": [
++    {"start": "10:00", "end": "12:00", "label": "۱۰:۰۰ تا ۱۲:۰۰"},
++    {"start": "16:00", "end": "18:00", "label": "۱۶:۰۰ تا ۱۸:۰۰"}
++  ],
++  "service": {"id": 3, "name": "اپیلاسیون نیم‌ساعته", "duration_minutes": 30, "buffer_minutes": 0, "slot_interval_minutes": 30, "has_time_restriction": true, "allowed_time_ranges": [{"start": "10:00", "end": "12:00"}, {"start": "16:00", "end": "18:00"}], "allowed_time_ranges_label": "۱۰:۰۰ تا ۱۲:۰۰ و ۱۶:۰۰ تا ۱۸:۰۰"},
++  "slots": [
++    {"time": "10:00", "end_time": "10:30", "available": true, "state": "available", "is_past": false,
++     "service_id": 3, "service": "اپیلاسیون نیم‌ساعته", "pricing_mode": "fixed",
++     "price_toman": 180000, "deposit_toman": 0,
++     "duration_minutes": 30, "buffer_minutes": 0, "slot_interval_minutes": 30,
++     "window_start": "10:00", "window_end": "12:00", "window_label": "۱۰:۰۰ تا ۱۲:۰۰",
++     "has_time_restriction": true,
++     "allowed_time_ranges": [{"start": "10:00", "end": "12:00"}, {"start": "16:00", "end": "18:00"}],
++     "allowed_time_ranges_label": "۱۰:۰۰ تا ۱۲:۰۰ و ۱۶:۰۰ تا ۱۸:۰۰"}
++  ]
++}
++```
++
++کلیدهای قبلی (`time`, `end_time`, `available`, `state`, `is_past`, `service_id`, `service`, `pricing_mode`, `price_label`, `price_toman`, `deposit_toman`) بدون تغییر باقی مانده‌اند، بنابراین هر مصرف‌کننده قدیمی هم کار می‌کند.
++
++### `POST /zpanel/api/catalog.php`
++فیلدهای جدید درخواست `action=save`:
++
++| فیلد | نوع | توضیح |
++|---|---|---|
++| `time_restriction_enabled` | `0/1` | فعال‌بودن محدودیت ساعتی |
++| `allowed_time_ranges` | آرایه `{start,end}` | بازه‌ها؛ برای حذف محدودیت، چک‌باکس را بردارید (یا `[]` با `time_restriction_enabled=0`) |
++
++پاسخ موفق، مقدار نرمال‌شده ذخیره‌شده را برمی‌گرداند: `{"success":true,"message":"خدمت ذخیره شد.","allowed_time_ranges":[{"start":"10:00","end":"14:00"}]}`.
++
++---
++
++## ۷) تضمین‌های سازگاری
++
++- خدمت بدون `allowed_time_ranges` **دقیقاً** مثل قبل اسلات می‌گیرد (همان گام شیفت، همان ساعت‌ها)؛ این موضوع با آزمون‌های قدیمی `schedule_regression` و `platform_enhancements_regression` بدون هیچ تغییری در انتظارهایشان تأیید شده است.
++- بافر، تداخل نوبت‌ها، `blocked_times`، فاکتورهای باز بله‌پی، اسلات‌های گذشته، `pricing_mode = call`، سقف روزهای رزرو عمومی و advance booking بدون تغییر باقی مانده‌اند.
++- `assertSlotAvailable()` (که `api/submit.php`، تغییر زمان در پنل و `BalePayService` از آن استفاده می‌کنند) اکنون محدودیت ساعتی را هم **الزام** می‌کند؛ یعنی ساعت خارج از بازه در سمت سرور هم رد می‌شود، نه فقط در UI. پیام‌های خطای فارسی تفکیک شده‌اند:
++  - «در این روز، بازه ساعتی مجاز این خدمت با ساعات کاری هم‌پوشانی ندارد.»
++  - «این ساعت خارج از بازه مجاز این خدمت است؛ ساعت دیگری انتخاب کنید.»
++  - «این ساعت با الگوی نوبت‌دهی این خدمت نمی‌سازد؛ ساعت دیگری انتخاب کنید.»
++  - «این ساعت دیگر در دسترس نیست؛ ساعت دیگری انتخاب کنید.»
++- مقدار نامعتبر در ستون (مثلاً JSON خراب) به‌جای «بازکردن همه ساعات»، با خطای روشن فارسی متوقف می‌شود: «محدودیت ساعتی خدمت «…» نامعتبر است؛ …».
++- تقویم ادمین (`capacityStatus`) و صفحه زمان‌بندی بدون تغییر کار می‌کنند؛ ظرفیت روزانه حالا بر اساس اسلات‌های واقعی همان خدمت (با احتساب محدودیت) حساب می‌شود.
++
++---
++
++## ۸) آزمون‌ها
++
++فایل جدید: `tests/service_time_restriction_regression.php` (۷۴ بررسی).
++
++```bash
++# فقط روی دیتابیس دورریختنی booking_test_*
++export DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=<user> DB_PASS=<pass>
++DB_TEST_NAME=booking_test_time php tests/service_time_restriction_regression.php
++```
++
++پوشش: نسخه ۱۷ و ارتقای خودکار/CLI از ۱۶ و idempotent بودن آن، نرمال‌سازی و merge بازه‌ها، رقم فارسی، رد بازه معکوس/نیمه‌پر/نامعتبر/بیش از حد، اسلات‌های نیم‌ساعته و دوساعته، اثر بافر، پنجره خارج از ساعات کاری، بستن روز و override موقت، رد سمت سرور ساعت خارج از بازه، تداخل نوبت موجود، اسلات گذشته، `pricing_mode = call`، payload عمومی `getActiveServices`، ستون جدید در جدول ادمین و قالب پشتیبان نسخه ۱۷.
++
++نتیجه اجرای واقعی در محیط آزمون (PHP 8.4 + MariaDB 11.8):
++
++| مجموعه | نتیجه |
++|---|---|
++| `tests/schedule_regression.php` | ۲۵ PASS — All schedule regression checks passed |
++| `tests/platform_enhancements_regression.php` | ۲۸ PASS — All platform enhancement regression checks passed |
++| `tests/bale_payment_regression.php` | ۱۹ PASS — All Bale Pay and configurable-day regression checks passed |
++| `tests/mysql_safety_regression.php` | ۲۱ PASS — All MySQL safety regression checks passed |
++| `tests/sms_http_transport_regression.php` | ۳۱ PASS |
++| `tests/service_time_restriction_regression.php` | ۷۴ PASS — All service time-restriction regression checks passed |
++
++علاوه بر آزمون‌های CLI، مسیر واقعی HTTP هم راستی‌آزمایی شد: ورود به `/zpanel/`، ساخت/ویرایش خدمت محدود از طریق همان فرم و `admin/api/catalog.php`، و رندر فرم عمومی (کارت خدمت، گروه‌بندی بازه‌ها و اسلات‌های نیم‌ساعته) روی سرور `php -S`.
++
++> `tests/sms_provider_regression.php` و `tests/sms_queue_regression.php` در برخی بررسی‌های SOAP2 در این محیط sandbox رد می‌شوند؛ همان ردشدن‌ها روی **کد دست‌نخورده اولیه** هم دقیقاً یکسان است و به این تغییر ربطی ندارد.
++
++---
++
++## ۹) فهرست فایل‌ها
++
++### فایل‌های جدید
++| فایل | نقش |
++|---|---|
++| `app/SchemaUpgrades.php` | ارتقای ساختاری اضافه‌ای و idempotent (۱۶ → ۱۷) و نگهبان نسخه |
++| `scripts/upgrade-schema.php` | ارتقای دیتابیس زنده از CLI |
++| `scripts/upgrade-archive.php` | تبدیل پشتیبان `*.mbbackup` نسخه ۱۶ به ۱۷ (آفلاین) |
++| `migration/2026-10-10-service-time-restrictions-v17.sql` | معادل SQL دستی ارتقا |
++| `tests/service_time_restriction_regression.php` | آزمون رگرسیون قابلیت جدید |
++| `docs/SERVICE-TIME-RESTRICTIONS.fa.md` | همین سند |
++
++### فایل‌های تغییرکرده
++| فایل | تغییر |
++|---|---|
++| `database/schema.sql` | ستون `allowed_time_ranges` در جدول `services` |
++| `database/archive-schema.json` | افزودن ستون جدید به فهرست ستون‌های `services` |
++| `app/ScheduleRules.php` | `normalizeTimeRanges`, `intersectWindows`, `slotInterval`, `minutes`, `fromMinutes`, `formatTimeRanges`, `MAX_TIME_RANGES` |
++| `app/AvailabilityService.php` | ساخت اسلات بر اساس اشتراک پنجره‌ها، متادیتای اسلات، `allowedServiceWindows`، پیام‌های دقیق‌تر `assertSlotAvailable` |
++| `app/bootstrap.php` | اجرای `SchemaUpgrades::ensure()` پیش از `assertReady()` |
++| `app/Database.php` | `assertReady()` بر پایه `SchemaUpgrades` |
++| `app/DataArchive.php` | نسخه ۱۷، پیام روشن برای پشتیبان قدیمی |
++| `app/Installer.php` | ثبت نسخه‌های مهاجرت تا `SchemaUpgrades::VERSION` |
++| `app/DatabaseSettings.php`، `app/BackupService.php` | ارجاع به نسخه ۱۷ به‌جای عدد سخت‌کدشده |
++| `admin/api/catalog.php` | دریافت/اعتبارسنجی/ذخیره `allowed_time_ranges` + ثبت در Audit |
++| `admin/catalog.php` | ستون «ساعت‌های مجاز» و ارسال بازه‌های نرمال‌شده به ویرایشگر |
++| `admin/assets/catalog.js` | گزینه‌های آماده مدت + ورودی دستی، چک‌باکس و ردیف‌های بازه ساعتی، اعتبارسنجی و پیش‌نمایش فارسی |
++| `admin/assets/admin-enhancements.css` | استایل جعبه محدودیت ساعتی و ردیف‌های بازه (RTL) |
++| `api/config.php` | `duration_label`, `allowed_time_ranges`, `allowed_time_ranges_label`, `time_note` |
++| `api/slots.php` | `windows`, `service`, `slot_interval_minutes`, `has_time_restriction` |
++| `assets/app.js` | کارت خدمت با ساعت مجاز، یادداشت زنده، گروه‌بندی اسلات‌ها بر اساس بازه، ساعت پایان، حالت‌های خالی تفکیک‌شده |
++| `assets/styles.css` | استایل `.service-note`, `.service-hours`, `.slot-window`, `.slot-until` |
++| `index.php` | افزودن `#serviceNote`، به‌روزرسانی متن بخش ساعت و نسخه assetها |
+Only in b/docs: SERVICE-TIME-RESTRICTIONS.patch
+diff -ru a/index.php b/index.php
+--- a/index.php	2026-09-11 00:00:00.000000000 +0000
++++ b/index.php	2026-10-09 21:29:31.905626372 +0000
+@@ -25,7 +25,7 @@
+   <meta name="app-base" content="<?= Helpers::e(app_base_path()) ?>">
+   <title>رزرو آنلاین | <?= Helpers::e($brandName) ?></title>
+   <link rel="icon" href="<?= Helpers::e(Branding::faviconUrl()) ?>">
+-  <link rel="stylesheet" href="<?= app_url('/assets/styles.css?v=3.9.0') ?>">
++  <link rel="stylesheet" href="<?= app_url('/assets/styles.css?v=3.10.0') ?>">
+   <link rel="stylesheet" href="<?= app_url('/assets/location-section.css?v=1.0.0') ?>">
+ </head>
+ <body>
+@@ -86,6 +86,7 @@
+         <div id="serviceGrid" class="service-grid" role="group" aria-label="انتخاب خدمت">
+           <div class="option-skeleton"></div><div class="option-skeleton"></div>
+         </div>
++        <p id="serviceNote" class="service-note" aria-live="polite" hidden></p>
+         <p class="section-error" id="serviceError" role="alert"></p>
+       </section>
+ 
+@@ -103,7 +104,7 @@
+       <section class="form-section time-section" aria-labelledby="time-title">
+         <div class="section-heading">
+           <h2 id="time-title"><span>۴.</span> انتخاب ساعت</h2>
+-          <p>ساعت مورد نظر را از ظرفیت‌های آزاد واقعی انتخاب کنید</p>
++          <p>ساعت‌های آزاد بر پایه مدت خدمت و بازه ساعتی مجاز آن نمایش داده می‌شوند</p>
+         </div>
+         <div class="slots-header"><strong>ساعت‌های آزاد</strong><span id="selectedDateLabel">ابتدا خدمت و روز را انتخاب کنید</span></div>
+         <div id="emptyState" class="empty-state" aria-live="polite">
+@@ -174,7 +175,7 @@
+   </main>
+   <?php if($location!==null):?><dialog id="locationDrawer" class="location-drawer" aria-labelledby="location-drawer-title"><div class="location-drawer-shell"><div class="drawer-handle" aria-hidden="true"></div><header><div><span>مسیریابی هوشمند</span><h2 id="location-drawer-title">با کدام برنامه حرکت می‌کنید؟</h2></div><button id="closeLocationDrawer" class="drawer-close" type="button" aria-label="بستن پنجره مسیریابی"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header><p class="drawer-address"><?=Helpers::e($location['address'])?></p><div class="navigation-app-grid"><?php foreach($location['links']as$link):?><a class="navigation-app" data-app="<?=Helpers::e($link['key'])?>" data-copy-destination="<?=$link['copy_destination']?'1':'0'?>" data-destination="<?=Helpers::e($location['latitude'].','.$location['longitude'].' — '.$location['address'])?>" href="<?=Helpers::e($link['url'])?>" target="_blank" rel="noopener noreferrer"><span class="navigation-app-icon" aria-hidden="true"><?php if(!empty($link['icon_url'])):?><img src="<?=Helpers::e($link['icon_url'])?>" width="28" height="28" alt="" loading="lazy"><?php else:?><svg viewBox="0 0 24 24"><path d="M5 19 9 5l4 6 6-2-4 10-5-5-5 5Z"/></svg><?php endif;?></span><span><strong><?=Helpers::e($link['label'])?></strong><small><?=$link['copy_destination']?'کپی مقصد و بازکردن وب‌اپ':'بازکردن مسیر تا مقصد'?></small></span><svg class="navigation-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a><?php endforeach;?></div><small class="drawer-note">مبدأ توسط برنامه مسیریاب و با موقعیت فعلی شما تعیین می‌شود.</small></div></dialog><?php endif;?>
+   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+-  <script src="<?= app_url('/assets/app.js?v=3.9.0') ?>" defer></script>
++  <script src="<?= app_url('/assets/app.js?v=3.10.0') ?>" defer></script>
+   <?php if($location!==null):?><script src="<?=app_url('/assets/location.js?v=1.0.0')?>" defer></script><?php endif;?>
+ </body>
+ </html>
+diff -ru a/migration/2026-10-10-service-time-restrictions-v17.sql b/migration/2026-10-10-service-time-restrictions-v17.sql
+--- a/migration/2026-10-10-service-time-restrictions-v17.sql	2026-10-09 21:52:53.909626372 +0000
++++ b/migration/2026-10-10-service-time-restrictions-v17.sql	2026-10-09 21:48:56.829626372 +0000
+@@ -0,0 +1,22 @@
++-- Service time restrictions + flexible durations — schema version 16 -> 17
++-- MySQL 8.0.16+ / MariaDB 10.6+. Additive only: no table, column or row is dropped.
++--
++-- Preferred way to apply (no phpMyAdmin needed, the app also does this on the
++-- first request after the code update):
++--     php scripts/upgrade-schema.php
++--
++-- Manual equivalent, if you must run it in phpMyAdmin / MySQL CLI:
++--     ALTER TABLE `services` ADD COLUMN `allowed_time_ranges` LONGTEXT NULL;
++--     INSERT INTO `schema_migrations`(`version`,`applied_at`) VALUES (17, NOW());
++--
++-- `allowed_time_ranges` holds a JSON list of daily windows, for example:
++--     [{"start":"10:00","end":"14:00"},{"start":"16:00","end":"18:00"}]
++-- NULL or an empty list means "no restriction": the service keeps using every
++-- published working hour exactly like before this change.
++
++ALTER TABLE `services`
++    ADD COLUMN `allowed_time_ranges` LONGTEXT NULL;
++
++INSERT INTO `schema_migrations` (`version`, `applied_at`)
++SELECT 17, NOW()
++WHERE NOT EXISTS (SELECT 1 FROM `schema_migrations` WHERE `version` = 17);
+diff -ru a/scripts/upgrade-archive.php b/scripts/upgrade-archive.php
+--- a/scripts/upgrade-archive.php	2026-10-09 21:52:53.909626372 +0000
++++ b/scripts/upgrade-archive.php	2026-10-09 21:46:01.925626372 +0000
+@@ -0,0 +1,160 @@
++<?php
++declare(strict_types=1);
++require __DIR__.'/mysql-bootstrap.php';
++
++use App\DataArchive;
++use App\SchemaUpgrades;
++
++/**
++ * Converts a version 16 `*.mbbackup` archive into the current (17) format.
++ *
++ * Data-only conversion: every row keeps its values, the new
++ * `services.allowed_time_ranges` column is filled with NULL (= no time
++ * restriction) and both checksums are recomputed, so the result passes
++ * DataArchive::inspect and can be restored or imported normally.
++ *
++ * Usage: php scripts/upgrade-archive.php [source.mbbackup] [target.mbbackup]
++ */
++if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
++$source=(string)($argv[1]??dirname(__DIR__).'/migration/source-v16.mbbackup');
++$target=(string)($argv[2]??(preg_replace('/\.mbbackup$/D','',$source).'-v'.SchemaUpgrades::VERSION.'.mbbackup'));
++try{
++    $info=inspectLegacyArchive($source);
++    if((int)$info['schema_version']===SchemaUpgrades::VERSION){echo json_encode(['ok'=>true,'converted'=>false,'reason'=>'archive is already version '.SchemaUpgrades::VERSION,'source'=>$source],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE),PHP_EOL;exit;}
++    if((int)$info['schema_version']!==SchemaUpgrades::BASE_VERSION)throw new RuntimeException('فقط پشتیبان نسخه '.SchemaUpgrades::BASE_VERSION.' قابل تبدیل است؛ نسخه فایل: '.$info['schema_version']);
++    $report=convert($source,$target);
++    $check=DataArchive::inspect($target);
++    if((int)$check['schema_version']!==SchemaUpgrades::VERSION)throw new RuntimeException('فایل مقصد نسخه درست ندارد.');
++    echo json_encode($report+['ok'=>true,'converted'=>true,'verified'=>$check['fingerprints']['services']],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),PHP_EOL;
++}
++catch(Throwable $e){fwrite(STDERR,'Archive upgrade stopped: '.$e->getMessage().PHP_EOL);exit(1);}
++
++/**
++ * Version-agnostic integrity check: DataArchive::inspect only accepts the
++ * current version, while this script must be able to read a version 16 file.
++ */
++function inspectLegacyArchive(string $path): array
++{
++    if(!is_file($path)||is_link($path))throw new RuntimeException('فایل پشتیبان معتبر نیست.');
++    $fh=fopen($path,'rb');if(!$fh)throw new RuntimeException('خواندن فایل ممکن نشد.');
++    try{
++        $hash=hash_init('sha256');$headerLine=readArchiveLine($fh);
++        if($headerLine===null)throw new RuntimeException('پشتیبان خالی است.');
++        $header=json_decode($headerLine,true,64,JSON_THROW_ON_ERROR);
++        if(($header['format']??'')!=='booking-data-v1'||!is_array($header['tables']??null))throw new RuntimeException('قالب پشتیبان شناخته‌شده نیست.');
++        hash_update($hash,$headerLine);$ended=false;$rows=0;
++        while(($line=readArchiveLine($fh))!==null){
++            $row=json_decode($line,true,64,JSON_THROW_ON_ERROR);
++            if(isset($row['sha256'])){
++                if(!hash_equals(hash_final($hash),(string)$row['sha256']))throw new RuntimeException('Checksum پشتیبان صحیح نیست؛ فایل دست‌خورده یا ناقص است.');
++                $ended=true;break;
++            }
++            $rows++;hash_update($hash,$line);
++        }
++        if(!$ended)throw new RuntimeException('پشتیبان ناقص است.');
++        return ['schema_version'=>(int)($header['schema_version']??0),'rows'=>$rows,'header'=>$header];
++    }finally{fclose($fh);}
++}
++
++function convert(string $source,string $target): array
++{
++    if(!is_file($source)||is_link($source))throw new RuntimeException('فایل پشتیبان مبدأ معتبر نیست.');
++    if(is_file($target)&&!in_array('--force',$GLOBALS['argv'],true))throw new RuntimeException('فایل مقصد وجود دارد؛ نام دیگری بدهید یا --force اضافه کنید.');
++    $spec=DataArchive::spec();
++    $in=fopen($source,'rb');if(!$in)throw new RuntimeException('خواندن فایل مبدأ ممکن نشد.');
++    $tmp=$target.'.partial';
++    if(is_file($tmp))unlink($tmp);
++    $out=fopen($tmp,'xb');if(!$out)throw new RuntimeException('ساخت فایل مقصد ممکن نشد.');
++    try{
++        chmod($tmp,0600);
++        $headerLine=readArchiveLine($in);
++        $header=json_decode($headerLine,true,64,JSON_THROW_ON_ERROR);
++        if(($header['format']??'')!=='booking-data-v1')throw new RuntimeException('قالب پشتیبان مبدأ شناخته‌شده نیست.');
++        if(array_keys($header['tables']??[])!==array_keys($spec))throw new RuntimeException('فهرست جداول پشتیبان مبدأ با این نسخه برنامه مطابقت ندارد.');
++
++        $rows=[];$fingerprints=[];$counts=[];
++        foreach($spec as $table=>$s){
++            $sourceColumns=$header['tables'][$table]['columns']??[];
++            $extra=array_diff($sourceColumns,$s['columns']);
++            if($extra!==[])throw new RuntimeException('ستون ناشناخته در جدول '.$table.': '.implode(',',$extra));
++            $rows[$table]=[];$counts[$table]=0;$fingerprints[$table]=hash_init('sha256');
++        }
++
++        while(($line=readArchiveLine($in))!==null){
++            $row=json_decode($line,true,64,JSON_THROW_ON_ERROR);
++            if(isset($row['sha256']))break;
++            $table=$row['table']??'';$values=$row['values']??null;
++            if(!isset($spec[$table])||!is_array($values)||!array_is_list($values))throw new RuntimeException('ردیف پشتیبان مبدأ معتبر نیست.');
++            $sourceColumns=$header['tables'][$table]['columns'];
++            if(count($values)!==count($sourceColumns))throw new RuntimeException('تعداد مقدارهای ردیف '.$table.' با فهرست ستون‌ها مطابقت ندارد.');
++            // Map by column name so the new column lands in its spec position.
++            $byName=array_combine($sourceColumns,$values);
++            $next=[];
++            foreach($spec[$table]['columns'] as $column){
++                $value=$byName[$column]??null;
++                if($value!==null&&(!is_string($value)||base64_decode($value,true)===false))throw new RuntimeException('کدگذاری ردیف '.$table.' معتبر نیست.');
++                $next[]=$value;
++            }
++            $rows[$table][]=$next;$counts[$table]++;
++        }
++
++        // A version 17 database always carries migration row 17, and
++        // DataArchive::load re-checks it right after the import.
++        $migrationColumns=$spec['schema_migrations']['columns'];
++        $versionAt=array_search('version',$migrationColumns,true);
++        $appliedAt=array_search('applied_at',$migrationColumns,true);
++        if($versionAt===false||$appliedAt===false)throw new RuntimeException('ساختار جدول schema_migrations شناخته‌شده نیست.');
++        $hasCurrent=false;
++        foreach($rows['schema_migrations'] as $values){
++            $version=base64_decode((string)$values[$versionAt],true);
++            if((int)$version>=SchemaUpgrades::VERSION)$hasCurrent=true;
++        }
++        if(!$hasCurrent){
++            $values=array_fill(0,count($migrationColumns),null);
++            $values[$versionAt]=base64_encode((string)SchemaUpgrades::VERSION);
++            $values[$appliedAt]=base64_encode(date('Y-m-d H:i:s'));
++            $rows['schema_migrations'][]=$values;
++            $counts['schema_migrations']++;
++        }
++
++        $hash=hash_init('sha256');
++        $put=static function(array $payload)use($out,$hash):void{
++            $line=json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
++            if(fwrite($out,$line)!==strlen($line))throw new RuntimeException('نوشتن فایل مقصد کامل نشد.');
++            hash_update($hash,$line);
++        };
++        $tables=[];
++        foreach(array_keys($spec) as $table){
++            $tables[$table]=[
++                'columns'=>$spec[$table]['columns'],
++                'count'=>$counts[$table],
++                'sequence'=>(int)($header['tables'][$table]['sequence']??0),
++            ];
++        }
++        $put(['format'=>'booking-data-v1','schema_version'=>SchemaUpgrades::VERSION,'created_at'=>gmdate(DATE_ATOM),'tables'=>$tables]);
++        foreach($spec as $table=>$s){
++            foreach($rows[$table] as $values){
++                $encoded=DataArchive::encode(array_map(static fn($v)=>$v===null?null:base64_decode((string)$v,true),$values));
++                $line=json_encode($encoded,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
++                hash_update($fingerprints[$table],$line);
++                $put(['table'=>$table,'values'=>$encoded]);
++            }
++        }
++        $line=json_encode(['sha256'=>hash_final($hash)],JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
++        if(fwrite($out,$line)!==strlen($line))throw new RuntimeException('نوشتن checksum مقصد کامل نشد.');
++        fflush($out);fclose($out);$out=null;
++        if(!rename($tmp,$target))throw new RuntimeException('ذخیره نهایی فایل مقصد ممکن نشد.');
++        chmod($target,0600);
++        return ['source'=>$source,'target'=>$target,'schema_version'=>SchemaUpgrades::VERSION,'tables'=>array_map(static fn(int $n):array=>['count'=>$n],$counts)];
++    }
++    catch(Throwable $e){if(is_resource($out))fclose($out);if(is_file($tmp))@unlink($tmp);throw $e;}
++    finally{fclose($in);}
++}
++
++function readArchiveLine($fh): ?string
++{
++    $line=fgets($fh,16*1024*1024);
++    if($line===false)return null;
++    if(!str_ends_with($line,"\n"))throw new RuntimeException('سطر پشتیبان ناقص یا بیش از حد بزرگ است.');
++    return $line;
++}
+diff -ru a/scripts/upgrade-schema.php b/scripts/upgrade-schema.php
+--- a/scripts/upgrade-schema.php	2026-10-09 21:52:53.909626372 +0000
++++ b/scripts/upgrade-schema.php	2026-10-09 21:24:34.181626372 +0000
+@@ -0,0 +1,28 @@
++<?php
++declare(strict_types=1);
++require __DIR__.'/mysql-bootstrap.php';
++
++use App\Database;
++use App\SchemaUpgrades;
++
++// Additive upgrade only: adds services.allowed_time_ranges and records version 17.
++// Safe to run twice; never drops tables, columns or rows.
++// Disable the automatic bootstrap upgrade with DB_AUTO_UPGRADE=0 if you prefer CLI-only control.
++if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
++try{
++    $pdo=Database::connection();
++    $before=SchemaUpgrades::version($pdo);
++    if($before===0)throw new RuntimeException('دیتابیس خالی است؛ ابتدا نصب یا انتقال را انجام دهید.');
++    if($before<SchemaUpgrades::BASE_VERSION)throw new RuntimeException('نسخه ساختار '.$before.' قدیمی‌تر از ۱۶ است؛ این اسکریپت فقط ۱۶ را به '.SchemaUpgrades::VERSION.' ارتقا می‌دهد.');
++    SchemaUpgrades::ensure($pdo);
++    $after=SchemaUpgrades::version($pdo);
++    Database::assertReady();
++    echo json_encode([
++        'ok'=>true,
++        'version_before'=>$before,
++        'version_after'=>$after,
++        'applied'=>SchemaUpgrades::applied(),
++        'services_columns'=>array_column($pdo->query('SHOW COLUMNS FROM services')->fetchAll(),'Field'),
++    ],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),PHP_EOL;
++}
++catch(Throwable $e){fwrite(STDERR,'Upgrade stopped: '.($e instanceof PDOException?'MySQL rejected the change; no data transaction was committed.':$e->getMessage()).PHP_EOL);exit(1);}
+diff -ru a/tests/DATABASE-SETTINGS-TESTING.md b/tests/DATABASE-SETTINGS-TESTING.md
+--- a/tests/DATABASE-SETTINGS-TESTING.md	2026-09-11 00:00:00.000000000 +0000
++++ b/tests/DATABASE-SETTINGS-TESTING.md	2026-10-09 21:51:08.893626372 +0000
+@@ -14,7 +14,7 @@
+ 
+ Seed these synthetic, non-production databases (InnoDB/utf8mb4_unicode_ci):
+ 
+-- `booking_test_db_admin`: fresh application installation, schema 16;
++- `booking_test_db_admin`: fresh application installation, schema 17;
+ - `booking_test_db_clone`: initially empty, disposable target;
+ - `booking_test_db_empty`: empty connection-only probe target.
+ 
+diff -ru a/tests/service_time_restriction_regression.php b/tests/service_time_restriction_regression.php
+--- a/tests/service_time_restriction_regression.php	2026-10-09 21:52:53.909626372 +0000
++++ b/tests/service_time_restriction_regression.php	2026-10-09 21:36:51.101626372 +0000
+@@ -0,0 +1,219 @@
++<?php
++declare(strict_types=1);
++
++require __DIR__.'/mysql-test-bootstrap.php';
++
++use App\AvailabilityService;
++use App\BackupService;
++use App\DataArchive;
++use App\Database;
++use App\Helpers;
++use App\ScheduleRules;
++use App\ScheduleService;
++use App\SchemaUpgrades;
++use App\Settings;
++
++/**
++ * Regression for per-service time restrictions and flexible durations
++ * (30-minute / 120-minute services), plus the version 17 schema upgrade.
++ */
++function check(bool $condition, string $message): void
++{
++    if (!$condition) throw new RuntimeException('FAIL: '.$message);
++    echo "PASS: $message\n";
++}
++function times(array $slots): array { return array_column($slots, 'time'); }
++function free(array $slots): array { return array_values(array_filter($slots, static fn(array $slot): bool => $slot['available'])); }
++function throws(callable $call): string
++{
++    try { $call(); } catch (RuntimeException $e) { return $e->getMessage(); } catch (Throwable $e) { return $e::class; }
++    return '';
++}
++
++$pdo = Database::connection();
++$availability = new AvailabilityService($pdo);
++$schedule = new ScheduleService($pdo);
++$now = date('Y-m-d H:i:s');
++$today = Helpers::today();
++$date = Helpers::now()->modify('+1 day')->format('Y-m-d');
++
++// The exact server-side validator used by admin/api/catalog.php (isolated so the
++// endpoint's auth/CSRF guard is never executed from CLI).
++$catalogSource = (string)file_get_contents(dirname(__DIR__).'/admin/api/catalog.php');
++$start = strpos($catalogSource, 'function normalizeAllowedTimeRanges');
++check($start !== false, 'catalog endpoint exposes the time-range validator');
++// eval'd code lives in the global namespace, so the App aliases are expanded.
++eval(str_replace(['Helpers::', 'ScheduleRules::'], ['\\App\\Helpers::', '\\App\\ScheduleRules::'], substr($catalogSource, $start)));
++
++// ---------------------------------------------------------------- schema ---
++check(SchemaUpgrades::VERSION === 17 && SchemaUpgrades::version($pdo) === 17, 'fresh install reports schema version 17');
++check(in_array('allowed_time_ranges', array_column($pdo->query('SHOW COLUMNS FROM services')->fetchAll(), 'Field'), true), 'services.allowed_time_ranges column exists');
++check((int)$pdo->query('SELECT COUNT(*) FROM services WHERE allowed_time_ranges IS NULL')->fetchColumn() >= 1, 'seeded service starts without a time restriction');
++
++// Live upgrade path: an existing version 16 database gains the column on bootstrap.
++$pdo->exec('ALTER TABLE `services` DROP COLUMN `allowed_time_ranges`');
++$pdo->exec('DELETE FROM schema_migrations WHERE version>16');
++check(SchemaUpgrades::version($pdo) === 16 && SchemaUpgrades::needsUpgrade($pdo), 'a version 16 database is detected as needing an upgrade');
++SchemaUpgrades::ensure($pdo);
++check(SchemaUpgrades::version($pdo) === 17 && !SchemaUpgrades::needsUpgrade($pdo), 'version 16 database is upgraded to 17 automatically');
++check(in_array('allowed_time_ranges', array_column($pdo->query('SHOW COLUMNS FROM services')->fetchAll(), 'Field'), true), 'upgrade adds services.allowed_time_ranges without touching rows');
++check((int)$pdo->query('SELECT COUNT(*) FROM services')->fetchColumn() >= 1, 'upgrade keeps existing services');
++SchemaUpgrades::ensure($pdo);
++check(SchemaUpgrades::version($pdo) === 17, 'upgrade is idempotent');
++Database::assertReady();
++
++// ------------------------------------------------------------ validation ---
++check(normalizeAllowedTimeRanges(null, null) === null, 'no restriction stores NULL');
++check(normalizeAllowedTimeRanges(0, []) === null, 'disabled checkbox stores NULL even with empty rows');
++check(normalizeAllowedTimeRanges('1', [['start' => '10:00', 'end' => '14:00']]) === '[{"start":"10:00","end":"14:00"}]', 'one window is stored as JSON');
++check(normalizeAllowedTimeRanges('1', [['start' => '۱۶:۰۰', 'end' => '۱۸:۰۰']]) === '[{"start":"16:00","end":"18:00"}]', 'Persian digits are normalized to HH:MM');
++check(normalizeAllowedTimeRanges('1', [['start' => '9:00', 'end' => '14:00']]) === '[{"start":"09:00","end":"14:00"}]', 'a single-digit hour is padded');
++check(normalizeAllowedTimeRanges('1', [['start' => '10:00', 'end' => '12:00'], ['start' => '11:00', 'end' => '14:00']]) === '[{"start":"10:00","end":"14:00"}]', 'overlapping windows are merged');
++check(normalizeAllowedTimeRanges('1', [['start' => '', 'end' => ''], ['start' => '10:00', 'end' => '12:00']]) === '[{"start":"10:00","end":"12:00"}]', 'empty rows are ignored');
++check(str_contains(throws(static fn() => normalizeAllowedTimeRanges('1', [['start' => '14:00', 'end' => '10:00']])), 'ساعت شروع باید قبل از ساعت پایان'), 'a backwards window is rejected');
++check(str_contains(throws(static fn() => normalizeAllowedTimeRanges('1', [['start' => '10:00', 'end' => '10:00']])), 'ساعت شروع باید قبل از ساعت پایان'), 'a zero-length window is rejected');
++check(throws(static fn() => normalizeAllowedTimeRanges('1', [['start' => '25:00', 'end' => '26:00']])) !== '', 'an impossible hour is rejected');
++check(throws(static fn() => normalizeAllowedTimeRanges('1', [['start' => '10:00', 'end' => '']])) !== '', 'a half-filled window is rejected');
++check(throws(static fn() => normalizeAllowedTimeRanges('1', [])) !== '', 'enabling the restriction without any window is rejected');
++check(throws(static fn() => normalizeAllowedTimeRanges('0', [['start' => '10:00', 'end' => '12:00']])) !== '', 'windows without the checkbox enabled are rejected');
++$tooMany = [];
++for ($i = 0; $i < ScheduleRules::MAX_TIME_RANGES + 1; $i++) $tooMany[] = ['start' => sprintf('%02d:00', $i + 1), 'end' => sprintf('%02d:30', $i + 1)];
++check(throws(static fn() => normalizeAllowedTimeRanges('1', $tooMany)) !== '', 'more than the maximum number of windows is rejected');
++check(ScheduleRules::formatTimeRanges([['start' => '10:00', 'end' => '14:00'], ['start' => '16:00', 'end' => '18:00']]) === '۱۰:۰۰ تا ۱۴:۰۰ و ۱۶:۰۰ تا ۱۸:۰۰', 'the Persian label lists every window RTL-safe');
++
++// ------------------------------------------------------------- schedule ---
++$days = [];
++for ($i = 0; $i < 7; $i++) $days[$i] = ['active' => true, 'start' => '09:00', 'end' => '18:00', 'interval' => 60];
++$schedule->saveWeekly(['days' => $days, 'default_start' => '09:00', 'default_end' => '18:00', 'default_interval' => 60, 'advance_days' => 60, 'public_booking_days' => 5], true, null);
++
++$createService = static function (string $name, int $duration, int $buffer, ?string $ranges) use ($pdo, $now): int {
++    $stmt = $pdo->prepare('INSERT INTO services(name,price_toman,pricing_mode,duration_minutes,buffer_minutes,allowed_time_ranges,active,created_at,updated_at) VALUES(:name,250000,\'fixed\',:duration,:buffer,:ranges,1,:now,:now)');
++    $stmt->execute(['name' => $name, 'duration' => $duration, 'buffer' => $buffer, 'ranges' => $ranges, 'now' => $now]);
++    return (int)$pdo->lastInsertId();
++};
++
++$plain = $createService('آزمون بدون محدودیت', 60, 0, null);
++check(times($availability->getSlots($date, $plain, true)) === ['09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00'], 'a service without restriction keeps using every working hour on the shift interval');
++check((int)$availability->getSlots($date, $plain, true)[0]['slot_interval_minutes'] === 60, 'unrestricted service reports the shift interval');
++check($availability->getSlots($date, $plain, true)[0]['has_time_restriction'] === false, 'unrestricted service is flagged as unrestricted');
++
++$massage = $createService('ماساژ تخصصی', 60, 0, '[{"start":"10:00","end":"14:00"}]');
++$massageSlots = $availability->getSlots($date, $massage, true);
++check(times($massageSlots) === ['10:00','11:00','12:00','13:00'], 'a restricted service only offers starts inside its own window');
++check(!in_array('09:00', times($massageSlots), true) && !in_array('14:00', times($massageSlots), true), 'the window end is exclusive and hours outside it never appear');
++check(array_column($massageSlots, 'window_label')[0] === '۱۰:۰۰ تا ۱۴:۰۰', 'each slot reports its Persian window label');
++check($massageSlots[0]['has_time_restriction'] === true, 'restricted slots are flagged for the public form');
++check($massageSlots[0]['allowed_time_ranges_label'] === '۱۰:۰۰ تا ۱۴:۰۰', 'the restriction label is exposed to the public form');
++
++$split = $createService('خدمات دو بازه', 30, 0, '[{"start":"10:00","end":"12:00"},{"start":"16:00","end":"18:00"}]');
++$splitSlots = $availability->getSlots($date, $split, true);
++check(times($splitSlots) === ['10:00','10:30','11:00','11:30','16:00','16:30','17:00','17:30'], 'a 30-minute service is offered in half-hour starts inside both windows');
++check((int)$splitSlots[0]['slot_interval_minutes'] === 30, 'a 30-minute service narrows the slot interval to 30 minutes');
++check(array_values(array_unique(array_map(static fn(array $s): string => $s['window_start'].'-'.$s['window_end'], $splitSlots))) === ['10:00-12:00','16:00-18:00'], 'slots keep their own window so the form can group them');
++check(array_column($splitSlots, 'end_time')[1] === '11:00', 'each slot reports its real end time');
++
++$half = $createService('نیم‌ساعته تمام‌روز', 30, 0, null);
++$halfSlots = $availability->getSlots($date, $half, true);
++check(count($halfSlots) === 9 && times($halfSlots) === ['09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00'], 'without a restriction the published shift interval still governs the rhythm');
++check((int)$halfSlots[0]['slot_interval_minutes'] === 60, 'unrestricted half-hour service keeps the shift interval (admin schedule stays authoritative)');
++
++$twoHours = $createService('خدمت دوساعته', 120, 15, '[{"start":"10:00","end":"16:00"}]');
++$twoHourSlots = $availability->getSlots($date, $twoHours, true);
++check(times($twoHourSlots) === ['10:00','12:00'], 'a 120-minute service with buffer only keeps starts whose service plus buffer ends inside the window');
++check(array_column($twoHourSlots, 'end_time') === ['12:00','14:00'], 'two-hour slots report a two-hour end time');
++
++$buffered = $createService('با بافر', 60, 30, '[{"start":"10:00","end":"13:00"}]');
++check(times($availability->getSlots($date, $buffered, true)) === ['10:00','11:00'], 'buffer minutes still cut the last start of a restricted window');
++
++$outside = $createService('خارج از ساعات کاری', 60, 0, '[{"start":"19:00","end":"21:00"}]');
++check($availability->getSlots($date, $outside, true) === [], 'a window outside the working hours produces no slot');
++check(str_contains(throws(static fn() => $availability->assertSlotAvailable($date, '19:00', $outside, true)), 'بازه ساعتی مجاز'), 'booking an out-of-window hour is rejected with a clear Persian reason');
++check($availability->capacityStatus($date, $outside)['status'] === 'closed', 'capacity status reports closed when no window matches');
++
++// ------------------------------------------------- booking-side behaviour ---
++$restricted = $createService('محدود شده برای رزرو', 30, 0, '[{"start":"10:00","end":"12:00"}]');
++$slot = $availability->assertSlotAvailable($date, '10:30', $restricted, true);
++check($slot['time'] === '10:30' && $slot['end_time'] === '11:00', 'a half-hour start inside the window is bookable');
++check(str_contains(throws(static fn() => $availability->assertSlotAvailable($date, '09:30', $restricted, true)), 'خارج از بازه مجاز'), 'a half-hour start outside the window is rejected');
++check(str_contains(throws(static fn() => $availability->assertSlotAvailable($date, '11:00', $twoHours, true)), 'الگوی نوبت‌دهی'), 'an off-grid start inside the window is rejected (two-hour rhythm)');
++check(str_contains(throws(static fn() => $availability->assertSlotAvailable($date, '16:00', $twoHours, true)), 'خارج از بازه مجاز'), 'the exclusive window end is rejected as out of range');
++check(str_contains(throws(static fn() => $availability->assertSlotAvailable($date, '15:00', $twoHours, true)), 'الگوی نوبت‌دهی'), 'an in-window start that cannot finish in time is rejected');
++check(times($availability->getSlots($date, $twoHours, true)) === ['10:00','12:00'], 'a two-hour service is offered on a two-hour rhythm');
++check(str_contains(throws(static fn() => $availability->assertSlotAvailable($date, '24:00', $restricted, true)), 'معتبر نیست'), 'an impossible clock value is rejected before any query');
++
++$pdo->prepare('INSERT INTO customers(name,phone,created_at,updated_at) VALUES(?,?,?,?)')->execute(['مشتری آزمون ساعت', '09121110000', $now, $now]);
++$customer = (int)$pdo->lastInsertId();
++$pdo->prepare("INSERT INTO appointments(tracking_code,customer_id,service_id,appointment_date,start_time,end_time,timezone,status,payment_method,service_name_snapshot,price_toman_snapshot,deposit_toman_snapshot,created_at,updated_at) VALUES(?,?,?,?,?,?,'Asia/Tehran','confirmed','none',?,250000,0,?,?)")
++    ->execute(['TEST-TIME-1', $customer, $restricted, $date, '10:30', '11:00', 'محدود شده برای رزرو', $now, $now]);
++$afterBooking = $availability->getSlots($date, $restricted, true);
++$booked = array_values(array_filter($afterBooking, static fn(array $s): bool => $s['time'] === '10:30'))[0];
++check($booked['available'] === false && $booked['state'] === 'unavailable', 'an existing appointment still blocks its restricted slot');
++check(in_array('11:00', times(free($afterBooking)), true), 'the remaining window starts stay bookable');
++check(str_contains(throws(static fn() => $availability->assertSlotAvailable($date, '10:30', $restricted, true)), 'دیگر در دسترس نیست'), 'booking a taken restricted slot is rejected');
++
++// A past start inside the window keeps the familiar grey state.
++$schedule->saveDateOverride($today, '08:00', '20:00', 60, true, null);
++$pastSlots = $availability->getSlots($today, $restricted, true);
++$past = array_values(array_filter($pastSlots, static fn(array $s): bool => $s['time'] === '08:00' || $s['time'] === '08:30'));
++check($past === [] , 'a restricted service ignores hours before its own window even today');
++$windowPast = array_values(array_filter($pastSlots, static fn(array $s): bool => $s['time'] === '10:00'));
++check(count($windowPast) === 1, 'today still offers the restricted window');
++if (Helpers::now()->format('H:i') > '10:00') {
++    check($windowPast[0]['is_past'] === true && $windowPast[0]['state'] === 'past', 'a passed start inside the window is grey and not bookable');
++} else {
++    check($windowPast[0]['available'] === true, 'a future start inside the window is bookable today');
++}
++$schedule->resetDateOverride($today, true, null);
++
++// Full-day closure and overrides keep winning over a service window.
++$schedule->closeDay($date, true, null);
++check($availability->getSlots($date, $massage, true) === [], 'closing the day removes every restricted slot');
++$schedule->openDay($date, null);
++check(times($availability->getSlots($date, $massage, true)) === ['10:00','11:00','12:00','13:00'], 'reopening the day restores the restricted window');
++$schedule->saveDateOverride($date, '11:00', '13:00', 30, true, null);
++check(times($availability->getSlots($date, $massage, true)) === ['11:00','12:00'], 'a temporary day schedule intersects the service window');
++$schedule->saveDateOverride($date, '10:00', '12:00', 30, true, null);
++check(times($availability->getSlots($date, $split, true)) === ['10:00','10:30','11:00','11:30'], 'a temporary day schedule keeps only the windows it still overlaps');
++$schedule->resetDateOverride($date, true, null);
++
++// A restricted window also narrows an interval-based override.
++$schedule->saveDateOverride($date, '09:00', '18:00', 45, true, null);
++$overrideSlots = $availability->getSlots($date, $split, true);
++check(times($overrideSlots) === ['10:00','10:30','11:00','11:30','16:00','16:30','17:00','17:30'], 'a restricted service keeps its own duration step even when the day override is coarser');
++$schedule->resetDateOverride($date, true, null);
++
++// pricing_mode = call still works together with a restriction.
++$pdo->prepare("UPDATE services SET pricing_mode='call',price_toman=0,deposit_percent=NULL,updated_at=:now WHERE id=:id")->execute(['now' => $now, 'id' => $massage]);
++$callSlot = $availability->getSlots($date, $massage, true)[0];
++check($callSlot['pricing_mode'] === 'call' && $callSlot['price_toman'] === 0 && $callSlot['deposit_toman'] === 0, 'a restricted call-for-coordination service never calculates a deposit');
++check($callSlot['price_label'] === 'برای هماهنگی تماس بگیرید', 'a restricted call service keeps its Persian label');
++
++// ------------------------------------------------------- public payloads ---
++$active = (new AvailabilityService($pdo))->getActiveServices();
++$massageRow = array_values(array_filter($active, static fn(array $s): bool => (int)$s['id'] === $massage))[0];
++check($massageRow['allowed_time_ranges'] === [['start' => '10:00', 'end' => '14:00']], 'getActiveServices normalizes the stored JSON for the public API');
++$plainRow = array_values(array_filter($active, static fn(array $s): bool => (int)$s['id'] === $plain))[0];
++check($plainRow['allowed_time_ranges'] === [], 'getActiveServices reports an empty list for unrestricted services');
++
++$pdo->prepare("UPDATE services SET allowed_time_ranges='not-json',updated_at=:now WHERE id=:id")->execute(['now' => $now, 'id' => $plain]);
++check(str_contains(throws(static fn() => $availability->getSlots($date, $plain, true)), 'محدودیت ساعتی خدمت'), 'a corrupted restriction value fails loudly instead of silently opening all hours');
++$pdo->prepare('UPDATE services SET allowed_time_ranges=NULL,updated_at=:now WHERE id=:id')->execute(['now' => $now, 'id' => $plain]);
++
++// Admin catalog table + editor payload carry the restriction.
++$adminSource = (string)file_get_contents(dirname(__DIR__).'/admin/catalog.php');
++check(str_contains($adminSource, 'allowed_time_ranges') && str_contains($adminSource, 'ساعت‌های مجاز'), 'the admin catalog table shows the allowed hours column');
++$catalogJs = (string)file_get_contents(dirname(__DIR__).'/admin/assets/catalog.js');
++check(str_contains($catalogJs, 'time_restriction_enabled') && str_contains($catalogJs, 'allowed_time_ranges'), 'the catalog editor submits the restriction fields');
++check(str_contains($catalogJs, 'DURATION_PRESETS') && str_contains($catalogJs, 'مدت دلخواه'), 'the catalog editor offers duration presets plus a manual value');
++check(substr_count($catalogSource, "compact('name','price','pricingMode'") === 2, 'service create and update still bind every catalog value');
++$publicJs = (string)file_get_contents(dirname(__DIR__).'/assets/app.js');
++check(str_contains($publicJs, 'slot-window') && str_contains($publicJs, 'slot-until'), 'the public form renders window groups and slot end times');
++
++// Backup archive must carry the new column (schema version 17).
++$backupPath = BackupService::create($pdo, 'time-restriction-regression');
++$info = DataArchive::inspect($backupPath);
++check((int)$info['schema_version'] === 17, 'a new backup reports schema version 17');
++check(in_array('allowed_time_ranges', $info['header']['tables']['services']['columns'], true), 'the backup format includes services.allowed_time_ranges');
++@unlink($backupPath);
++
++echo "All service time-restriction regression checks passed.\n";

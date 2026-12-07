@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-labelledby="title">
+  <title id="title">لیست انتظار و نهایی‌سازی نوبت</title>
+  <rect x="13" y="8" width="38" height="48" rx="10" fill="#fff" opacity=".95"/>
+  <path d="M23 8.5h18v7H23z" fill="#cdb4db"/>
+  <path d="M23 27h18M23 36h13M23 45h9" stroke="#5b4564" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="18" cy="27" r="2.5" fill="#249de3"/><circle cx="18" cy="36" r="2.5" fill="#249de3"/><circle cx="18" cy="45" r="2.5" fill="#249de3"/>
+  <circle cx="47" cy="46" r="10" fill="#249de3"/>
+  <path d="M47 40v6l4 2" stroke="#111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

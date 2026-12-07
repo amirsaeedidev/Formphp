@@ -1,0 +1,413 @@
+--- /dev/null
++++ b/admin/api/database-settings.php
+@@ -0,0 +1,24 @@
++<?php
++declare(strict_types=1);
++require dirname(__DIR__,2).'/app/bootstrap.php';
++use App\Auth;use App\Helpers;use App\DatabaseSettings;use App\RateLimitException;
++header('Cache-Control: no-store');
++Auth::requireAdmin(true);
++if(Auth::role()!=='owner')Helpers::json(['success'=>false,'message'=>'این بخش فقط برای مالک سامانه مجاز است.'],403);
++if(($_SERVER['REQUEST_METHOD']??'')!=='POST')Helpers::json(['success'=>false,'message'=>'فقط POST مجاز است.'],405);
++if(!Helpers::verifyCsrf($_SERVER['HTTP_X_CSRF_TOKEN']??null))Helpers::json(['success'=>false,'message'=>'اعتبار امنیتی فرم صحیح نیست.'],419);
++if(!App\Security::isHttps())Helpers::json(['success'=>false,'message'=>'برای واردکردن مشخصات دیتابیس از HTTPS معتبر استفاده کنید.'],403);
++try{
++    DatabaseSettings::limit((int)Auth::id());
++    if((int)($_SERVER['CONTENT_LENGTH']??0)>8192)throw new RuntimeException('ورودی بیش از حد بزرگ است.');
++    $v=Helpers::requestData();$password=$v['owner_password']??null;if(!is_string($password)||strlen($password)>1024)throw new RuntimeException('رمز حساب مالک را وارد کنید.');
++    DatabaseSettings::verifyOwner((int)Auth::id(),$password);
++    $action=$v['action']??'';if(!in_array($action,['test','apply'],true))throw new RuntimeException('عملیات معتبر نیست.');
++    if($action==='test')Helpers::json(['success'=>true]+DatabaseSettings::test($v));
++    if(($v['confirm_change']??false)!==true)throw new RuntimeException('توقف نویسنده‌های بیرونی و تغییر اتصال را صریحاً تأیید کنید.');
++    $token=$v['test_token']??null;if(!is_string($token))throw new RuntimeException('تأیید تست معتبر نیست.');
++    DatabaseSettings::apply($v,$token,(int)Auth::id());Auth::logout();
++    Helpers::json(['success'=>true,'message'=>'اتصال پس از بررسی داده و تهیه پشتیبان ذخیره شد. دوباره وارد شوید.','login_url'=>app_url('/admin/login.php')]);
++}catch(RateLimitException $e){header('Retry-After: '.$e->retryAfter);Helpers::json(['success'=>false,'message'=>$e->getMessage()],429);}
++catch(RuntimeException $e){Helpers::json(['success'=>false,'message'=>$e instanceof PDOException?'بررسی دیتابیس انجام نشد؛ اطلاعات فعلی را حفظ و دسترسی‌ها را بررسی کنید.':$e->getMessage()],422);}
++catch(Throwable){Helpers::json(['success'=>false,'message'=>'عملیات تنظیم اتصال کامل نشد؛ وضعیت فایل خصوصی و پشتیبان را بررسی کنید.'],422);}
+--- /dev/null
++++ b/admin/assets/database-settings.js
+@@ -0,0 +1,10 @@
++(()=>{'use strict';const f=document.getElementById('databaseSettingsForm');if(!f)return;const result=document.getElementById('databaseSettingsResult'),apply=document.getElementById('applyDatabaseSettings');let token='',busy=false;
++window.addEventListener('pagehide',()=>{f.elements.DB_USER.value='';f.elements.DB_PASS.value='';f.elements.owner_password.value='';});
++const reset=()=>{token='';apply.disabled=true;};
++f.addEventListener('input',e=>{if(e.target.name!=='confirm_change')reset();});
++f.addEventListener('submit',async e=>{e.preventDefault();if(busy||!f.reportValidity())return;const action=e.submitter?.value||'test';if(action==='apply'&&(!token||!f.elements.confirm_change.checked)){result.textContent='ابتدا تست معتبر و تأیید تغییر را انجام دهید.';return;}if(action==='apply'&&!confirm('پس از تطابق کامل داده‌ها و تهیه پشتیبان، اتصال تغییر و نشست‌ها بسته می‌شوند. ادامه می‌دهید؟'))return;
++const data=Object.fromEntries(new FormData(f));data.action=action;data.confirm_change=f.elements.confirm_change.checked;data.test_token=token;busy=true;f.querySelectorAll('button').forEach(b=>b.disabled=true);result.textContent='در حال بررسی امن…';
++try{const r=await fetch(f.dataset.endpoint,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},body:JSON.stringify(data)});const j=await r.json();result.textContent=j.message||'پاسخ نامعتبر دریافت شد.';if(!r.ok||!j.success){reset();return;}if(action==='test'){token=j.ready?j.test_token:'';}else{reset();f.elements.DB_USER.value='';f.elements.DB_PASS.value='';f.elements.owner_password.value='';window.location.assign(j.login_url);}}
++catch{reset();result.textContent=action==='apply'?'پاسخ ذخیره دریافت نشد؛ درخواست را کورکورانه تکرار نکنید. صفحه را تازه و اتصال و فایل پشتیبان را بررسی کنید.':'پاسخ تست دریافت نشد؛ مشخصات فعلی تغییر نکرده است.';}
++finally{busy=false;f.querySelector('button[value=test]').disabled=false;apply.disabled=!token;}
++});})();
+--- /dev/null
++++ b/admin/partials/database-settings.php
+@@ -0,0 +1,22 @@
++<?php
++use App\Auth;use App\DatabaseSettings;use App\Helpers;
++if(!defined('APP_ROOT')||Auth::role()!=='owner')return;
++$dbState=DatabaseSettings::status();
++?>
++<section id="database-connection" class="panel">
++<div class="panel-heading"><div><span class="heading-icon blue"><?=sideIcon('settings')?></span><span><h2>اتصال امن دیتابیس</h2><p>مخصوص مالک؛ تست و تغییر اتصال MySQL بدون ویرایش دستی فایل.</p></span></div></div>
++<div class="settings-notice"><p>این بخش برای سایت از قبل نصب‌شده است، نه نصب اولیه. اطلاعات در فایل خصوصی خارج از ریشه سایت ذخیره می‌شوند. دیتابیس خالی یا دارای داده متفاوت جایگزین نمی‌شود؛ انتقال خودکار داده انجام نمی‌شود. نام کاربری و رمز ذخیره‌شده به مرورگر بازگردانده نمی‌شوند.</p></div>
++<?php if(!$dbState['editable']):?><div class="settings-notice"><p><?=Helpers::e($dbState['reason'])?></p></div><?php endif;?>
++<form id="databaseSettingsForm" class="admin-form" data-endpoint="<?=app_url('/admin/api/database-settings.php')?>">
++<fieldset <?=$dbState['editable']?'':'disabled'?> style="border:0;padding:0;margin:0;min-width:0"><div class="form-grid">
++<div class="form-field"><label for="dbHost">میزبان MySQL محلی</label><input id="dbHost" name="DB_HOST" dir="ltr" maxlength="253" value="<?=Helpers::e($dbState['host'])?>" required></div>
++<div class="form-field"><label for="dbPort">پورت فعلی</label><input id="dbPort" name="DB_PORT" dir="ltr" value="<?=Helpers::e($dbState['port'])?>" readonly></div>
++<div class="form-field wide"><label for="dbName">نام کامل دیتابیس با پیشوند cPanel</label><input id="dbName" name="DB_NAME" dir="ltr" maxlength="64" value="<?=Helpers::e($dbState['name'])?>" required></div>
++<div class="form-field"><label for="dbUser">کاربر دیتابیس</label><input id="dbUser" name="DB_USER" type="password" dir="ltr" autocomplete="new-password" maxlength="128" placeholder="خالی = حفظ کاربر فعلی"></div>
++<div class="form-field"><label for="dbPassword">رمز کاربر دیتابیس</label><input id="dbPassword" name="DB_PASS" type="password" dir="ltr" autocomplete="new-password" maxlength="1024" placeholder="خالی = حفظ رمز فعلی"></div>
++<div class="form-field wide"><label for="dbOwnerPassword">رمز فعلی حساب مالک پنل (نه رمز دیتابیس)</label><input id="dbOwnerPassword" name="owner_password" type="password" autocomplete="current-password" maxlength="1024" required></div>
++<div class="form-field wide"><label style="display:flex;align-items:flex-start;gap:8px;font-weight:500;line-height:1.9"><input name="confirm_change" type="checkbox" style="width:18px;height:18px;min-height:0;flex-shrink:0;margin-top:4px"> هنگام اعمال، Cron و هر نویسنده بیرونی/نصب دوم روی این دیتابیس را متوقف کرده‌ام و تغییر اتصال را تأیید می‌کنم.</label><small>درخواست‌های همین نصب هنگام اعمال موقتاً منتظر می‌مانند. پیش از تغییر، بکاپ داده و فایل اتصال ساخته می‌شود؛ سپس همه نشست‌ها نیازمند ورود مجدد خواهند بود.</small></div>
++<div class="form-field wide"><div class="inline-actions"><button class="mini-button" type="submit" value="test">۱. تست اتصال</button><button id="applyDatabaseSettings" class="mini-button success" type="submit" value="apply" disabled>۲. بررسی داده و ذخیره امن</button></div></div>
++</div></fieldset>
++<p id="databaseSettingsResult" role="status" aria-live="polite" style="padding:0 18px 18px;overflow-wrap:anywhere"></p>
++</form></section>
+--- a/admin/settings.php
++++ b/admin/settings.php
+@@ -23,5 +23,6 @@
+ <?php require __DIR__.'/partials/sms-pattern-settings.php'; ?>
+ 
+ <?php if(Auth::role()==='owner'):?><section id="security" class="panel"><div class="panel-heading"><div><span class="heading-icon pink"><?=sideIcon('activity')?></span><span><h2>لایه‌های امنیتی اختیاری</h2><p>همه این گزینه‌ها در حالت پیش‌فرض خاموش‌اند و فقط مالک می‌تواند آن‌ها را فعال کند.</p></span></div></div><div class="settings-notice"><strong>کنترل‌های پایه غیرقابل‌خاموش‌شدن</strong><p>ورود با رمز، هش امن رمز، سطح دسترسی مدیران، اعتبار درخواست، بررسی فایل رسید و یکپارچگی دیتابیس برای جلوگیری از خرابی سامانه همیشه فعال می‌مانند؛ این موارد مانع ورود معتبر نمی‌شوند.</p></div><form class="admin-form ajax-form" data-endpoint="<?= app_url('/admin/api/settings.php') ?>" data-type="security"><div class="form-grid"><div class="form-field"><label>محدودیت نرخ و محافظت تلاش ورود</label><select name="security_rate_limits_enabled"><option value="0" <?=empty($s['security_rate_limits_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['security_rate_limits_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>کنترل ضدربات فرم رزرو</label><select name="security_antibot_enabled"><option value="0" <?=empty($s['security_antibot_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['security_antibot_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>سربرگ‌های سخت‌گیرانه مرورگر</label><select name="security_strict_headers_enabled"><option value="0" <?=empty($s['security_strict_headers_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['security_strict_headers_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>اتصال نشست به مرورگر</label><select name="security_session_binding_enabled"><option value="0" <?=empty($s['security_session_binding_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['security_session_binding_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>خروج خودکار پس از دو ساعت</label><select name="security_session_timeout_enabled"><option value="0" <?=empty($s['security_session_timeout_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['security_session_timeout_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>اجبار تغییر رمز اولیه</label><select name="security_forced_password_change_enabled"><option value="0" <?=empty($s['security_forced_password_change_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['security_forced_password_change_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>سیاست رمز قوی</label><select name="security_strong_password_policy_enabled"><option value="0" <?=empty($s['security_strong_password_policy_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['security_strong_password_policy_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field wide"><button class="form-submit" type="submit">ذخیره تنظیمات امنیتی</button></div></div></form></section><?php endif;?>
++<?php if(Auth::role()==='owner')require __DIR__.'/partials/database-settings.php';?>
+ <div class="content-grid"><section id="account" class="panel"><div class="panel-heading"><div><span class="heading-icon pink"><?=sideIcon('user')?></span><span><h2>رمز حساب</h2><p>حداقل طول فعلی: <?=$strongPasswordPolicy?'۱۲ نویسه همراه حرف و عدد':'۶ نویسه'?>.</p></span></div></div><form class="admin-form ajax-form" data-endpoint="<?= app_url('/admin/api/settings.php') ?>" data-type="password"><div class="form-grid"><div class="form-field wide"><label>رمز فعلی</label><input name="current_password" type="password" autocomplete="current-password" required></div><div class="form-field"><label>رمز جدید</label><input name="new_password" type="password" minlength="<?=$strongPasswordPolicy?12:6?>" autocomplete="new-password" required></div><div class="form-field"><label>تکرار رمز جدید</label><input name="new_password_confirmation" type="password" minlength="<?=$strongPasswordPolicy?12:6?>" autocomplete="new-password" required></div><div class="form-field wide"><button class="form-submit" type="submit">تغییر رمز عبور</button></div></div></form></section><section id="backups" class="panel backup-panel"><div class="panel-heading"><div><span class="heading-icon lilac"><?=sideIcon('activity')?></span><span><h2>پشتیبان‌گیری و بازیابی</h2><p>فایل‌ها در `BACKUP` ساخته، اعتبارسنجی و برای دانلود یا بازیابی آماده می‌شوند.</p></span></div></div><form class="admin-form ajax-form" data-endpoint="<?=app_url('/admin/api/settings.php')?>" data-type="backup"><button class="form-submit" type="submit">ساخت نسخه پشتیبان اکنون</button></form><div class="backup-list"><?php if(!$backups):?><div class="backup-empty">هنوز فایل پشتیبانی ساخته نشده است.</div><?php else:?><?php foreach($backups as$backup):?><article class="backup-item" data-backup="<?=Helpers::e($backup['name'])?>"><div><strong><?=Helpers::e($backup['name'])?></strong><small><?=Helpers::e(Helpers::jalaliDateTime($backup['created_at']))?> · <?=Helpers::faNumber((int)ceil($backup['size']/1024))?> کیلوبایت · Schema <?=Helpers::faNumber((int)$backup['schema_version'])?> · <?=Helpers::e($backup['reason'])?></small></div><span class="backup-integrity <?=$backup['valid']?'is-valid':'is-invalid'?>"><?=$backup['valid']?'سالم':'نامعتبر'?></span><div class="backup-actions"><a class="mini-button" href="<?=app_url('/admin/backup-file.php?file='.rawurlencode($backup['name']))?>">دانلود</a><?php if($backup['valid']):?><button class="mini-button restore-backup" type="button">بازیابی</button><?php endif;?><button class="mini-button danger delete-backup" type="button">حذف</button></div></article><?php endforeach;?><?php endif;?></div><form id="uploadBackupForm" class="backup-upload-form" data-endpoint="<?=app_url('/admin/api/backup.php')?>" enctype="multipart/form-data"><strong>بازیابی با فایل آپلودی</strong><p>فایل mbbackup همین سامانه را انتخاب کنید. پیش از جایگزینی، یک نسخه «پیش از بازیابی» خودکار ساخته می‌شود.</p><input id="backupUploadInput" type="file" accept=".mbbackup,application/octet-stream" required><label>رمز فعلی حساب<input id="backupUploadPassword" type="password" autocomplete="current-password" required></label><button class="mini-button" type="submit">اعتبارسنجی، آپلود و بازیابی</button></form></section></div>
+-</main></div><dialog id="backupActionDialog" class="backup-action-dialog"><form method="dialog"><span class="dialog-symbol"><?=sideIcon('activity')?></span><h2 id="backupDialogTitle">تأیید عملیات پشتیبان</h2><p id="backupDialogMessage">برای ادامه، رمز فعلی حساب را وارد کنید.</p><label>رمز فعلی<input id="backupDialogPassword" type="password" autocomplete="current-password" required></label><div class="dialog-actions"><button value="cancel" class="mini-button">انصراف</button><button value="confirm" class="mini-button success">تأیید امن</button></div></form></dialog><div id="toast" class="admin-toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="<?= app_url('/admin/assets/admin.js?v=3.5.0') ?>" defer></script><script src="<?= app_url('/admin/assets/settings.js?v=sms-pattern-3.9.0') ?>" defer></script></body></html>
++</main></div><dialog id="backupActionDialog" class="backup-action-dialog"><form method="dialog"><span class="dialog-symbol"><?=sideIcon('activity')?></span><h2 id="backupDialogTitle">تأیید عملیات پشتیبان</h2><p id="backupDialogMessage">برای ادامه، رمز فعلی حساب را وارد کنید.</p><label>رمز فعلی<input id="backupDialogPassword" type="password" autocomplete="current-password" required></label><div class="dialog-actions"><button value="cancel" class="mini-button">انصراف</button><button value="confirm" class="mini-button success">تأیید امن</button></div></form></dialog><div id="toast" class="admin-toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="<?= app_url('/admin/assets/admin.js?v=3.5.0') ?>" defer></script><script src="<?= app_url('/admin/assets/settings.js?v=sms-pattern-3.9.0') ?>" defer></script><?php if(Auth::role()==='owner'):?><script src="<?=app_url('/admin/assets/database-settings.js?v=1')?>" defer></script><?php endif;?></body></html>
+--- a/app/Config.php
++++ b/app/Config.php
+@@ -5,10 +5,12 @@
+ final class Config
+ {
+     private static ?array $values = null;
++    public static function filePath(): string { return getenv('APP_CONFIG_FILE') ?: dirname(__DIR__, 2).'/booking-config.php'; }
++    public static function reload(): void { self::$values=null; }
+     public static function get(string $key, string $default = ''): string
+     {
+         if (self::$values === null) {
+-            $path = getenv('APP_CONFIG_FILE') ?: dirname(__DIR__, 2).'/booking-config.php';
++            $path = self::filePath();
+             self::$values = [];
+             if (is_file($path)) {
+                 $real = realpath($path);
+--- a/app/Database.php
++++ b/app/Database.php
+@@ -9,9 +9,22 @@
+ {
+     private static ?PDO $connection = null;
+     private static $requestLock = null;
++    private static string $connectionIdentity = "";
++    private static function identity(): string
++    {
++        $values=[];foreach(['DB_HOST'=>'localhost','DB_PORT'=>'3306','DB_NAME'=>'','DB_USER'=>'','DB_PASS'=>'','DB_CHARSET'=>'utf8mb4'] as $key=>$default)$values[]=Config::get($key,$default);
++        return hash('sha256',serialize($values));
++    }
+     public static function connection(): PDO
+     {
+         if (self::$connection instanceof PDO) return self::$connection;
++        // Shared request lock prevents live writers during restore, including cron and direct queries.
++        $storage=dirname(__DIR__).'/storage';
++        if (!is_dir($storage)) mkdir($storage,0750,true);
++        self::$requestLock=fopen($storage.'/.mysql-maintenance.lock','c');
++        if (!self::$requestLock || !flock(self::$requestLock, LOCK_SH)) throw new RuntimeException('قفل دیتابیس قابل ایجاد نیست.');
++        // Read credentials only after the lock: waiting requests cannot reconnect with stale config.
++        Config::reload();
+         $host = Config::get('DB_HOST', 'localhost'); $port = Config::get('DB_PORT', '3306');
+         $name = Config::get('DB_NAME'); $user = Config::get('DB_USER'); $pass = Config::get('DB_PASS');
+         if ($name === '' || $user === '' || preg_match('/[;\x00-\x1f]/', $host.$name) || !ctype_digit($port) || Config::get('DB_CHARSET','utf8mb4') !== 'utf8mb4') {
+@@ -40,11 +53,7 @@
+         $pdo->exec("SET SESSION time_zone = '+03:30'");
+         $pdo->exec('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED');
+         $pdo->exec('SET SESSION foreign_key_checks=1');
+-        // Shared request lock prevents live writers during restore, including cron and direct queries.
+-        $storage=dirname(__DIR__).'/storage';
+-        if (!is_dir($storage)) mkdir($storage,0750,true);
+-        self::$requestLock=fopen($storage.'/.mysql-maintenance.lock','c');
+-        if (!self::$requestLock || !flock(self::$requestLock, LOCK_SH)) throw new RuntimeException('قفل دیتابیس قابل ایجاد نیست.');
++        self::$connectionIdentity=self::identity();
+         self::$connection = $pdo;
+         return $pdo;
+     }
+@@ -52,7 +61,12 @@
+     {
+         self::connection();
+         if (!flock(self::$requestLock, LOCK_EX)) throw new RuntimeException('دریافت قفل نگهداری ممکن نشد.');
+-        try { return $callback(); } finally { flock(self::$requestLock, LOCK_SH); }
++        try {
++            // Another exclusive operation may have switched config while this request waited.
++            Config::reload();
++            if(!hash_equals(self::$connectionIdentity,self::identity()))throw new RuntimeException('اتصال دیتابیس در زمان انتظار تغییر کرده؛ صفحه را تازه و عملیات را دوباره بررسی کنید.');
++            return $callback();
++        } finally { flock(self::$requestLock, LOCK_SH); }
+     }
+     public static function assertReady(): void
+     {
+--- /dev/null
++++ b/app/DatabaseSettings.php
+@@ -0,0 +1,126 @@
++<?php
++declare(strict_types=1);
++namespace App;
++use PDO;
++use RuntimeException;
++use Throwable;
++/** Owner-only control plane. Never stores database credentials in application tables. */
++final class DatabaseSettings
++{
++    private const KEYS=['DB_HOST','DB_PORT','DB_NAME','DB_USER','DB_PASS','DB_CHARSET'];
++    public static function status(): array
++    {
++        $reason='';try{self::privateFile();}catch(Throwable $e){$reason=$e->getMessage();}
++        return ['editable'=>$reason==='','reason'=>$reason,'host'=>Config::get('DB_HOST','localhost'),'port'=>Config::get('DB_PORT','3306'),'name'=>Config::get('DB_NAME')];
++    }
++    private static function privateFile(): string
++    {
++        foreach(self::KEYS as $key)if(getenv($key)!==false)throw new RuntimeException('مشخصات اتصال از environment هاست خوانده می‌شود؛ برای ویرایش پنلی، پشتیبانی باید آن را به فایل خصوصی تنظیمات منتقل کند.');
++        $path=Config::filePath();$real=realpath($path);$parent=realpath(dirname($path));
++        if(!$real||!$parent||!is_file($real)||is_link($path)||!is_writable($real)||!is_writable($parent))throw new RuntimeException('فایل خصوصی تنظیمات و پوشه والد باید موجود و برای کاربر PHP قابل نوشتن باشند؛ فایل را داخل پوشه عمومی قرار ندهید.');
++        foreach([realpath(dirname(__DIR__)),realpath($_SERVER['DOCUMENT_ROOT']??'')] as $public)if($public&&($real===$public||str_starts_with($real,$public.'/')))throw new RuntimeException('فایل اتصال باید خارج از ریشه عمومی سایت باشد.');
++        if(preg_match('~/(?:public_html|www|htdocs)(?:/|$)~i',$real))throw new RuntimeException('فایل اتصال باید خارج از پوشه عمومی هاست باشد.');
++        $stat=stat($real);if(!$stat||$stat['nlink']!==1||($stat['mode']&0007)!==0)throw new RuntimeException('دسترسی فایل خصوصی را روی 600 بگذارید؛ hard link یا فایل عمومی پذیرفته نیست.');
++        if((fileperms($parent)&0002)!==0)throw new RuntimeException('پوشه تنظیمات نباید برای همه قابل نوشتن باشد.');
++        return $real;
++    }
++    public static function limit(int $owner): void
++    {
++        // File-backed: testing a cloned database must not mutate either database's fingerprints.
++        $path=dirname(__DIR__).'/storage/.db-settings-rate-'.$owner.'.json';
++        if(is_link($path))throw new RuntimeException('محل کنترل درخواست‌ها امن نیست.');
++        $f=fopen($path,'c+');if(!$f)throw new RuntimeException('کنترل امنیتی درخواست قابل اجرا نیست.');
++        try{chmod($path,0600);if(!flock($f,LOCK_EX))throw new RuntimeException('کنترل درخواست مشغول است.');$row=json_decode(stream_get_contents($f),true)?:[];$now=time();
++            if(($row['until']??0)<=$now)$row=['until'=>$now+900,'count'=>0];
++            if($row['count']>=8)throw new RateLimitException('حداکثر ۸ درخواست تنظیم اتصال در ۱۵ دقیقه مجاز است.',max(1,$row['until']-$now));
++            $row['count']++;rewind($f);ftruncate($f,0);fwrite($f,json_encode($row,JSON_THROW_ON_ERROR));fflush($f);
++        }finally{flock($f,LOCK_UN);fclose($f);}
++    }
++    public static function verifyOwner(int $id,string $password): void
++    {
++        $q=Database::connection()->prepare("SELECT password_hash FROM admins WHERE id=:id AND active=1 AND role='owner'");$q->execute(['id'=>$id]);$hash=$q->fetchColumn();
++        if(!$hash||!password_verify($password,(string)$hash))throw new RuntimeException('رمز فعلی حساب مالک صحیح نیست.');
++    }
++    private static function candidate(array $v): array
++    {
++        $c=[];foreach(self::KEYS as $k){$value=$v[$k]??'';if(!is_string($value)||strlen($value)>1024)throw new RuntimeException('ورودی اتصال معتبر نیست.');$c[$k]=$value===''?Config::get($k,match($k){'DB_HOST'=>'localhost','DB_PORT'=>'3306','DB_CHARSET'=>'utf8mb4',default=>''}):$value;}
++        foreach(['DB_HOST','DB_PORT','DB_NAME','DB_USER'] as $k)$c[$k]=trim($c[$k]);
++        if(!in_array($c['DB_HOST'],['localhost','127.0.0.1'],true)||!in_array(Config::get('DB_HOST','localhost'),['localhost','127.0.0.1'],true)||$c['DB_PORT']!==Config::get('DB_PORT','3306'))throw new RuntimeException('این بخش فقط اتصال MySQL محلی همان هاست و پورت فعلی را مدیریت می‌کند؛ تغییر سرور یا پورت باید توسط پشتیبانی انجام شود.');
++        if(!ctype_digit($c['DB_PORT'])||(int)$c['DB_PORT']<1||(int)$c['DB_PORT']>65535||!preg_match('/^[a-zA-Z0-9_$-]{1,64}$/D',$c['DB_NAME'])||!preg_match('/^[a-zA-Z0-9_@.$-]{1,128}$/D',$c['DB_USER'])||$c['DB_PASS']===''||str_contains($c['DB_PASS'],"\0")||$c['DB_CHARSET']!=='utf8mb4')throw new RuntimeException('نام دیتابیس، کاربر، رمز یا encoding اتصال معتبر نیست.');
++        return $c;
++    }
++    private static function connect(array $c): PDO
++    {
++        try{
++            $p=new PDO('mysql:host='.$c['DB_HOST'].';port='.$c['DB_PORT'].';dbname='.$c['DB_NAME'].';charset=utf8mb4',$c['DB_USER'],$c['DB_PASS'],[
++                PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false,PDO::ATTR_TIMEOUT=>5,PDO::MYSQL_ATTR_MULTI_STATEMENTS=>false]);
++            $p->exec("SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci");$p->exec("SET SESSION time_zone='+03:30'");
++            $p->exec("SET SESSION sql_mode='STRICT_ALL_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION,ONLY_FULL_GROUP_BY'");
++            return $p;
++        }catch(Throwable){throw new RuntimeException('اتصال آزمایشی برقرار نشد؛ مشخصات، فعال‌بودن MySQL و اتصال کاربر به دیتابیس در cPanel را بررسی کنید. اطلاعات فعلی تغییر نکرد.');}
++    }
++    private static function ready(PDO $p,string $name): void
++    {
++        DataArchive::assertSchema($p);
++        if((int)$p->query('SELECT MAX(version) FROM schema_migrations')->fetchColumn()!==16)throw new RuntimeException('دیتابیس مقصد باید نسخه ۱۶ همین برنامه باشد؛ دیتابیس خالی را نمی‌توان جای سایت فعال گذاشت.');
++        if((int)$p->query("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE()")->fetchColumn()||(int)$p->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE<>'BASE TABLE'")->fetchColumn())throw new RuntimeException('مقصد دارای trigger یا view ناشناخته است.');
++        $required=['SELECT','INSERT','UPDATE','DELETE','CREATE','ALTER','INDEX','REFERENCES'];$granted=[];
++        foreach($p->query('SHOW GRANTS')->fetchAll(PDO::FETCH_COLUMN) as $line){
++            if(!preg_match('/^GRANT (.+) ON (.+)\.\* TO /i',(string)$line,$m))continue;
++            $scope=str_replace(['`','\\_','\\%'],['','_','%'],$m[2]);if($scope!=='*'&&$scope!==$name)continue;
++            $priv=explode(', ',strtoupper($m[1]));if(in_array('ALL PRIVILEGES',$priv,true))$granted=$required;else $granted=array_merge($granted,$priv);
++        }
++        if(array_diff($required,$granted))throw new RuntimeException('کاربر مقصد دسترسی‌های لازم ندارد؛ در cPanel دسترسی ALL PRIVILEGES همان دیتابیس را فعال کنید.');
++    }
++    public static function test(array $v): array
++    {
++        unset($_SESSION['database_connection_test']);$path=self::privateFile();$c=self::candidate($v);$p=self::connect($c);$ready=true;$message='اتصال برقرار شد و ساختار و دسترسی‌ها معتبرند. برای اعمال، بررسی نهایی داده‌ها انجام می‌شود.';
++        try{self::ready($p,$c['DB_NAME']);}catch(Throwable){$ready=false;$message='اتصال برقرار شد، اما ساختار نسخه ۱۶ یا دسترسی‌های لازم آماده نیست؛ امکان اعمال وجود ندارد و تنظیمات فعلی تغییر نکرد.';}
++        $token='';if($ready){$token=bin2hex(random_bytes(24));$_SESSION['database_connection_test']=['token'=>$token,'digest'=>hash('sha256',json_encode($c,JSON_THROW_ON_ERROR)),'revision'=>hash_file('sha256',$path),'until'=>time()+300];}
++        return ['ready'=>$ready,'message'=>$message,'test_token'=>$token];
++    }
++    private static function atomicCreate(string $path,string $text): void
++    {
++        $f=fopen($path,'xb');if(!$f)throw new RuntimeException('ذخیره فایل خصوصی ممکن نشد.');
++        try{chmod($path,0600);$off=0;while($off<strlen($text)){$n=fwrite($f,substr($text,$off));if(!$n)throw new RuntimeException('فضای ذخیره فایل کافی نیست.');$off+=$n;}if(!fflush($f))throw new RuntimeException('ذخیره فایل کامل نشد.');if(function_exists('fsync')&&!fsync($f))throw new RuntimeException('ثبت فایل روی دیسک کامل نشد.');}finally{fclose($f);}
++    }
++    private static function audit(int $owner,string $state): void
++    {
++        $path=dirname(__DIR__).'/storage/logs/database-settings.jsonl';if(is_link($path))throw new RuntimeException('گزارش امنیتی قابل نوشتن نیست.');
++        $line=json_encode(['time'=>gmdate(DATE_ATOM),'owner_id'=>$owner,'action'=>'database_connection','state'=>$state],JSON_THROW_ON_ERROR)."\n";
++        if(file_put_contents($path,$line,FILE_APPEND|LOCK_EX)!==strlen($line))throw new RuntimeException('ثبت گزارش امنیتی ممکن نشد.');chmod($path,0600);
++    }
++    public static function apply(array $v,string $token,int $owner): void
++    {
++        $proof=$_SESSION['database_connection_test']??[];unset($_SESSION['database_connection_test']);
++        $c=self::candidate($v);
++        if(!is_string($proof['token']??null)||!hash_equals($proof['token'],$token)||($proof['until']??0)<time()||!hash_equals($proof['digest'],hash('sha256',json_encode($c,JSON_THROW_ON_ERROR))))throw new RuntimeException('ابتدا همین مشخصات را دوباره تست کنید؛ تأیید تست منقضی یا ورودی‌ها تغییر کرده‌اند.');
++        Database::exclusive(function()use($c,$proof,$owner):void{
++            $path=self::privateFile();if(!hash_equals($proof['revision'],hash_file('sha256',$path)))throw new RuntimeException('فایل تنظیمات هم‌زمان تغییر کرده؛ صفحه را تازه و اتصال را دوباره تست کنید.');
++            $source=Database::connection();$target=self::connect($c);self::ready($target,$c['DB_NAME']);
++            $q=$target->prepare("SELECT id FROM admins WHERE id=:id AND role='owner' AND active=1");$q->execute(['id'=>$owner]);if(!$q->fetchColumn())throw new RuntimeException('حساب مالک در دیتابیس مقصد معتبر نیست.');
++            // No DDL/DML on either database. Empty, stale or unrelated targets fail closed.
++            foreach(DataArchive::spec() as $table=>$spec){
++                $a=$source->query('SHOW CREATE TABLE '.DataArchive::quote($table))->fetch(PDO::FETCH_NUM)[1];$b=$target->query('SHOW CREATE TABLE '.DataArchive::quote($table))->fetch(PDO::FETCH_NUM)[1];
++                if(preg_replace('/AUTO_INCREMENT=\d+ /','',$a)!==preg_replace('/AUTO_INCREMENT=\d+ /','',$b))throw new RuntimeException('ساختار دقیق جدول‌های مقصد با سایت فعلی یکسان نیست.');
++                $sql='SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=:t';$s=$source->prepare($sql);$s->execute(['t'=>$table]);$t=$target->prepare($sql);$t->execute(['t'=>$table]);if((int)$t->fetchColumn()<(int)$s->fetchColumn())throw new RuntimeException('شمارنده شناسه مقصد قدیمی‌تر از دیتابیس فعلی است.');
++            }
++            if(DataArchive::fingerprints($source)!==DataArchive::fingerprints($target))throw new RuntimeException('داده‌های مقصد دقیقاً با سایت فعلی یکسان نیست؛ برای جلوگیری از از دست رفتن اطلاعات، اتصال تغییر نکرد. انتقال داده خودکار نیست.');
++            $old=(string)file_get_contents($path);$values=require $path;if(!is_array($values))throw new RuntimeException('قالب تنظیمات خصوصی معتبر نیست.');
++            array_walk_recursive($values,static function($x):void{if(!is_scalar($x)&&$x!==null)throw new RuntimeException('فایل تنظیمات باید فقط مقادیر ساده و آرایه داشته باشد.');});
++            $next="<?php\n// Private database configuration. Keep outside the document root, mode 0600.\nreturn ".var_export(array_replace($values,$c),true).";\n";
++            $suffix=date('Ymd-His').'-'.bin2hex(random_bytes(6));$backup=$path.'.before-'.$suffix.'.php';$tmp=$path.'.pending-'.$suffix.'.php';
++            // Backup without rotation: no existing backup or record is removed.
++            DataArchive::write($source,dirname($path).'/database-before-'.$suffix.'.mbbackup');self::atomicCreate($backup,$old);
++            try{
++                self::atomicCreate($tmp,$next);
++                if(function_exists('opcache_is_script_cached')&&opcache_is_script_cached($path)&&!opcache_invalidate($path,true))throw new RuntimeException('OPcache اجازه تازه‌سازی تنظیمات را نمی‌دهد؛ پشتیبانی هاست باید آن را اصلاح کند.');
++                if(!hash_equals($proof['revision'],hash_file('sha256',$path)))throw new RuntimeException('فایل اتصال در زمان بررسی تغییر کرد؛ ذخیره متوقف شد.');
++                self::audit($owner,'prepared');Auth::invalidateAllSessions();
++                if(!rename($tmp,$path))throw new RuntimeException('جایگزینی اتمی تنظیمات انجام نشد؛ فایل قبلی حفظ شده است.');
++            }finally{if(is_file($tmp))@unlink($tmp);}
++            // Atomic commit is complete. A later logging failure must never report a failed/retryable save.
++            try{self::audit($owner,'committed');}catch(Throwable){}
++        });
++    }
++}
+--- /dev/null
++++ b/tests/database_settings_browser.py
+@@ -0,0 +1,28 @@
++"""Real browser on the dedicated local HTTPS fixture only; synthetic credentials."""
++from playwright.sync_api import sync_playwright
++import os,json
++from pathlib import Path
++r=Path(os.environ['DB_SETTINGS_TEST_RUNTIME']).resolve();assert (r/'site').resolve()!=Path(__file__).resolve().parents[1]
++for f in (r/'site/storage').glob('.db-settings-rate-*.json'):f.unlink()
++art=Path(os.environ.get('DB_SETTINGS_TEST_ARTIFACTS',str(r/'screenshots')));art.mkdir(exist_ok=True,parents=True);n=0
++def ok(label,b):
++ global n
++ assert b,label;n+=1;print('PASS: '+label,flush=True)
++with sync_playwright() as p:
++ b=p.chromium.launch(args=['--no-sandbox']);ctx=b.new_context(ignore_https_errors=True,viewport={'width':1440,'height':1000});page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
++ page.goto('https://127.0.0.1:8443/zpanel/login.php');page.locator('[name=username]').fill('test_owner');page.locator('[name=password]').fill('TestOwnerPassword8!')
++ with page.expect_navigation():page.locator('button[type=submit]').click()
++ page.goto('https://127.0.0.1:8443/zpanel/settings.php');f=page.locator('#databaseSettingsForm');ok('owner UI visible',f.is_visible());ok('stored username/password not prefilled',f.locator('[name=DB_USER]').input_value()=='' and f.locator('[name=DB_PASS]').input_value()=='')
++ ok('apply disabled before a successful test',f.locator('#applyDatabaseSettings').is_disabled());f.locator('[name=owner_password]').fill('TestOwnerPassword8!')
++ with page.expect_response('**/api/database-settings.php') as reply:f.locator('button[value=test]').click()
++ ok('browser test connects successfully',reply.value.status==200 and reply.value.json()['ready']);page.wait_for_function('!document.getElementById("applyDatabaseSettings").disabled');ok('ready test enables save',not f.locator('#applyDatabaseSettings').is_disabled())
++ f.locator('[name=DB_NAME]').fill('booking_test_db_admin');ok('editing connection invalidates prior browser test',f.locator('#applyDatabaseSettings').is_disabled());f.locator('[name=DB_NAME]').fill('booking_test_db_clone')
++ with page.expect_response('**/api/database-settings.php') as reply:f.locator('button[value=test]').click()
++ page.wait_for_function('!document.getElementById("applyDatabaseSettings").disabled');f.locator('[name=confirm_change]').check();page.on('dialog',lambda d:d.accept())
++ with page.expect_response('**/api/database-settings.php') as reply:f.locator('button[value=apply]').click()
++ ok('browser apply commits matching database',reply.value.status==200);page.wait_for_url('**/login.php');ok('browser redirected to login after save',page.locator('[name=username]').is_visible())
++ page.locator('[name=username]').fill('test_owner');page.locator('[name=password]').fill('TestOwnerPassword8!')
++ with page.expect_navigation():page.locator('button[type=submit]').click()
++ page.goto('https://127.0.0.1:8443/zpanel/settings.php');page.locator('#database-connection').screenshot(path=str(art/'database-settings-desktop.png'),style='.admin-topbar,.admin-topbar *{visibility:hidden!important}')
++ page.set_viewport_size({'width':390,'height':844});page.locator('#database-connection').screenshot(path=str(art/'database-settings-mobile.png'),style='.admin-topbar,.admin-topbar *{visibility:hidden!important}');ok('mobile settings do not overflow horizontally',page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'));ok('no JavaScript runtime errors',not errors);b.close()
++print(f'All {n} browser checks passed.')
+--- /dev/null
++++ b/tests/database_settings_guards.py
+@@ -0,0 +1,31 @@
++"""Local disposable-fixture filesystem and cross-process locking checks."""
++import os,json,subprocess,time
++from pathlib import Path
++r=Path(os.environ['DB_SETTINGS_TEST_RUNTIME']).resolve();site=r/'site';config=r/'private/booking-config.php';assert site!=Path(__file__).resolve().parents[1]
++env=dict(os.environ,APP_CONFIG_FILE=str(config));n=0
++for k in ['DB_HOST','DB_PORT','DB_NAME','DB_USER','DB_PASS','DB_CHARSET']:env.pop(k,None)
++bootstrap='require '+json.dumps(str(site/'scripts/mysql-bootstrap.php'))+';'
++def run(code,extra=None):return subprocess.run(['php','-r',code],env=env|(extra or {}),capture_output=True,text=True,check=True).stdout
++def ok(label,b):
++ global n
++ assert b,label;n+=1;print('PASS: '+label)
++values=json.loads(run('echo json_encode(require '+json.dumps(str(config))+');'));assert values['DB_NAME'].startswith('booking_test_')
++def status(extra=None):return json.loads(run(bootstrap+'$_SERVER["DOCUMENT_ROOT"]='+json.dumps(str(site))+';echo json_encode(App\\DatabaseSettings::status());',extra))
++ok('private writable config accepted',status()['editable'])
++ok('environment-controlled credentials cannot be silently overwritten',not status({'DB_USER':'db_owner_b'})['editable'])
++config.chmod(0o644);ok('world-readable credential file rejected',not status()['editable']);config.chmod(0o600)
++config.chmod(0o400);ok('non-writable credential file rejected',not status()['editable']);config.chmod(0o600)
++link=config.parent/'symlink-test.php';link.symlink_to(config);ok('symlink config rejected',not status({'APP_CONFIG_FILE':str(link)})['editable']);link.unlink()
++public=site/'storage/test-config.php';public.write_bytes(config.read_bytes());public.chmod(0o600);ok('config inside document root rejected',not status({'APP_CONFIG_FILE':str(public)})['editable']);public.unlink()
++# The old code opened PDO before taking its shared lock; this test would return the stale user.
++original=config.read_bytes();boot='require '+json.dumps(str(site/'app/bootstrap.php'))+';';cp=json.dumps(str(config))
++writer=boot+'App\\Database::exclusive(function(){echo "LOCKED\\n";flush();usleep(1800000);$path='+cp+';$v=require $path;$v["DB_USER"]="db_owner_a";$v["DB_PASS"]="SyntheticA-Pass8!";$tmp=$path.".test-swap.php";file_put_contents($tmp,"<?php return ".var_export($v,true).";\\n");chmod($tmp,0600);rename($tmp,$path);});'
++w=subprocess.Popen(['php','-r',writer],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True);assert w.stdout.readline().strip()=='LOCKED'
++reader=bootstrap+'App\\Config::get("DB_USER");echo "CACHED\\n";flush();$p=App\\Database::connection();echo str_starts_with((string)$p->query("SELECT CURRENT_USER()")->fetchColumn(),"db_owner_a@")?"FRESH":"STALE";'
++start=time.monotonic();p=subprocess.Popen(['php','-r',reader],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True);assert p.stdout.readline().strip()=='CACHED';result,error=p.communicate(timeout=15);wout,werror=w.communicate(timeout=15)
++ok('reader waits during exclusive connection change',time.monotonic()-start>1 and p.returncode==0 and not error and not werror)
++ok('waiting reader reloads credentials before opening PDO',result=='FRESH');config.write_bytes(original);config.chmod(0o600)
++stale=boot+'$path='+cp+';$v=require $path;$v["DB_USER"]="db_owner_a";$v["DB_PASS"]="SyntheticA-Pass8!";file_put_contents($path,"<?php return ".var_export($v,true).";\\n");$called=false;try{App\\Database::exclusive(function()use(&$called){$called=true;});}catch(RuntimeException){}echo $called?"UNSAFE":"BLOCKED";'
++try:ok('stale exclusive callback cannot restore/write using a superseded connection',run(stale)=='BLOCKED')
++finally:config.write_bytes(original);config.chmod(0o600)
++print(f'All {n} filesystem and connection-lock checks passed.')
+--- /dev/null
++++ b/tests/database_settings_regression.py
+@@ -0,0 +1,73 @@
++"""Developer-only local integration test. Requires a disposable fixture, never production.
++DB_SETTINGS_TEST_RUNTIME must contain site/ and private/booking-config.php.
++Synthetic accounts/databases are documented in tests/DATABASE-SETTINGS-TESTING.md.
++"""
++import os,re,json,subprocess,hashlib,time
++from pathlib import Path
++import requests,urllib3
++urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
++runtime=Path(os.environ['DB_SETTINGS_TEST_RUNTIME']).resolve();site=runtime/'site';config=runtime/'private/booking-config.php'
++assert site.resolve()!=Path(__file__).resolve().parents[1] and (site/'app/DatabaseSettings.php').is_file()
++base='https://127.0.0.1:8443';endpoint='/zpanel/api/database-settings.php';env=dict(os.environ,APP_CONFIG_FILE=str(config));checks=[]
++for k in ['DB_HOST','DB_PORT','DB_NAME','DB_USER','DB_PASS','DB_CHARSET']:env.pop(k,None)
++def php(code,extra=None):
++ e=env| (extra or {});p=subprocess.run(['php','-r',code],env=e,capture_output=True,text=True,check=True);return p.stdout
++boot='require '+json.dumps(str(site/'app/bootstrap.php'))+';'
++def cfg():return json.loads(php('echo json_encode(require '+json.dumps(str(config))+');'))
++assert cfg()['DB_NAME']=='booking_test_db_admin'
++def ok(label,value,detail=''):
++ print(('PASS' if value else 'FAIL')+': '+label,flush=True);checks.append(label)
++ if not value:raise AssertionError(str(detail)[:800])
++def sql(q):return subprocess.run(['sudo','mariadb','-NBe',q],check=True,capture_output=True,text=True).stdout
++def reset_limit():
++ for f in (site/'storage').glob('.db-settings-rate-*.json'):f.unlink()
++def login(user='test_owner',password='TestOwnerPassword8!',url=base):
++ s=requests.Session();s.verify=False;r=s.get(url+'/zpanel/login.php');csrf=re.search('name="csrf" value="([^"]+)"',r.text)[1];s.post(url+'/zpanel/login.php',data={'username':user,'password':password,'csrf':csrf});r=s.get(url+'/zpanel/index.php');token=re.search('name="csrf-token" content="([^"]+)"',r.text)[1];return s,token
++s,token=login();h={'X-CSRF-Token':token};secrets=['db_owner_a','db_owner_b','SyntheticA-Pass8!','SyntheticB-Pass8!']
++def post(data):
++ r=s.post(base+endpoint,json={'owner_password':'TestOwnerPassword8!'}|data,headers=h);ok('response does not echo credentials',all(v not in r.text for v in secrets),r.text);return r
++r=requests.post(base+endpoint,json={},verify=False);ok('unauthenticated endpoint denied',r.status_code==401)
++r=s.get(base+'/zpanel/settings.php');ok('owner form renders without stored user/password',r.status_code==200 and 'databaseSettingsForm' in r.text and all(v not in r.text for v in secrets))
++for role in ['manager','operator']:
++ other,t=login('test_'+role,'SyntheticRolePass8!');r=other.post(base+endpoint,json={},headers={'X-CSRF-Token':t});ok(role+' cannot change database settings',r.status_code==403)
++ r=other.get(base+'/zpanel/settings.php');ok(role+' never sees database credentials form','databaseSettingsForm' not in r.text)
++r=s.get(base+endpoint);ok('GET cannot change configuration',r.status_code==405)
++r=s.post(base+endpoint,json={'action':'test'});ok('missing CSRF denied',r.status_code==419)
++plain,pt=login(url='http://127.0.0.1:8080');r=plain.post('http://127.0.0.1:8080'+endpoint,json={'action':'test'},headers={'X-CSRF-Token':pt});ok('authenticated plaintext HTTP cannot submit credentials',r.status_code==403)
++reset_limit();original=config.read_bytes();r=post({'action':'test','owner_password':'wrong'});ok('owner password reauthentication required',r.status_code==422 and config.read_bytes()==original)
++for payload in [{'DB_HOST':'169.254.169.254'},{'DB_HOST':'evil.example.com'},{'DB_PORT':'6379'},{'DB_NAME':'a;charset=latin1'},{'DB_USER':['array']},{'DB_PASS':'wrong'}]:
++ r=post({'action':'test'}|payload);ok('invalid/unsafe connection fails without modifying active config',r.status_code==422 and config.read_bytes()==original)
++r=post({'action':'test'});r=post({'action':'test'});ok('hard rate limit works with optional limits off',r.status_code==429);reset_limit()
++r=post({'action':'test','DB_NAME':'booking_test_db_empty'});ok('empty database can be tested but cannot be applied',r.status_code==200 and not r.json()['ready'] and not r.json()['test_token'])
++r=post({'action':'test','DB_USER':'db_readonly','DB_PASS':'SyntheticRO-Pass8!'});ok('read-only MySQL account cannot replace working connection',r.status_code==200 and not r.json()['ready'])
++r=post({'action':'apply','test_token':'0'*48,'confirm_change':True});ok('apply without successful matching test is rejected',r.status_code==422 and config.read_bytes()==original)
++r=post({'action':'test'});ok('blank secret inputs preserve current credentials',r.status_code==200 and r.json()['ready'],r.text);proof=r.json()['test_token']
++r=post({'action':'apply','test_token':proof,'confirm_change':True,'DB_USER':'db_owner_b','DB_PASS':'SyntheticB-Pass8!'});ok('test token is bound to exact candidate',r.status_code==422 and config.read_bytes()==original)
++r=post({'action':'test'});proof=r.json()['test_token'];config.write_bytes(original+b'\n');r=post({'action':'apply','test_token':proof,'confirm_change':True});ok('concurrent external config edit invalidates proof',r.status_code==422);config.write_bytes(original);reset_limit()
++# Exact comparison blocks a structurally valid but unrelated/stale database.
++spec=json.loads((site/'database/archive-schema.json').read_text());tables=list(spec)
++def clone():
++ sql('SET FOREIGN_KEY_CHECKS=0;'+''.join('DROP TABLE IF EXISTS booking_test_db_clone.`'+t+'`;' for t in reversed(tables)))
++ for t in tables:
++  ddl=sql('SHOW CREATE TABLE booking_test_db_admin.`'+t+'`').rstrip().split('\t',1)[1].replace('\\n','\n').replace('\\t','\t')
++  sql('USE booking_test_db_clone; SET FOREIGN_KEY_CHECKS=0;'+ddl+';')
++ for t in tables:
++  cols=','.join('`'+c+'`' for c in spec[t]['columns']);sql('SET FOREIGN_KEY_CHECKS=0; INSERT INTO booking_test_db_clone.`'+t+'` ('+cols+') SELECT '+cols+' FROM booking_test_db_admin.`'+t+'`;')
++clone();sql("UPDATE booking_test_db_clone.settings SET setting_value='DIFFERENT' WHERE setting_key='brand_name'")
++r=post({'action':'test','DB_NAME':'booking_test_db_clone'});ok('prepared clone schema passes read-only probe',r.status_code==200 and r.json()['ready'],r.text)
++r=post({'action':'apply','DB_NAME':'booking_test_db_clone','test_token':r.json()['test_token'],'confirm_change':True});ok('different target data cannot silently replace the live site',r.status_code==422 and config.read_bytes()==original,r.text)
++# Rotating credentials for the same database changes only the private file and session generation.
++reset_limit();fingerprint=php(boot+'echo json_encode(App\\DataArchive::fingerprints(App\\Database::connection()));')
++r=post({'action':'test','DB_USER':'db_owner_b','DB_PASS':'SyntheticB-Pass8!'});proof=r.json()['test_token'];r=post({'action':'apply','DB_USER':'db_owner_b','DB_PASS':'SyntheticB-Pass8!','test_token':proof,'confirm_change':True});ok('valid credential rotation commits successfully',r.status_code==200 and r.json()['success'],r.text)
++ok('private config preserves unrelated keys',cfg()['DB_USER']=='db_owner_b' and cfg()['PRESERVED_SETTING']=={'a':"quote' and \\ slash"})
++ok('private config is mode 600',config.stat().st_mode&0o777==0o600)
++ok('config and database backups exist outside webroot',bool(list(config.parent.glob('*.before-*.php'))) and bool(list(config.parent.glob('database-before-*.mbbackup'))))
++ok('all database records unchanged by saving credentials',fingerprint==php(boot+'echo json_encode(App\\DataArchive::fingerprints(App\\Database::connection()));'))
++r=s.get(base+'/zpanel/settings.php',allow_redirects=False);ok('saving invalidates existing owner session',r.status_code==302)
++s,token=login();h={'X-CSRF-Token':token};reset_limit();clone()
++r=post({'action':'test','DB_NAME':'booking_test_db_clone'});proof=r.json()['test_token'];r=post({'action':'apply','DB_NAME':'booking_test_db_clone','test_token':proof,'confirm_change':True});ok('complete matching clone can be selected without moving or deleting data',r.status_code==200 and cfg()['DB_NAME']=='booking_test_db_clone',r.text)
++s,token=login();h={'X-CSRF-Token':token};r=s.get(base+'/zpanel/settings.php');ok('next request uses new database and owner can log in',r.status_code==200 and 'databaseSettingsForm' in r.text)
++raw=''.join(p.read_text(errors='replace') for p in (site/'storage/logs').glob('*') if p.is_file());ok('server logs contain no MySQL credentials',all(x not in raw for x in secrets))
++for path in ['/app/DatabaseSettings.php','/storage/logs/database-settings.jsonl','/storage/.db-settings-rate-1.json']:
++ r=s.get(base+path);ok('private settings path blocked '+path,r.status_code in [403,404])
++print('All '+str(len(checks))+' database-settings checks passed. Local synthetic accounts/databases only.')

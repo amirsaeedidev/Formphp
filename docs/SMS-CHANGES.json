@@ -1,0 +1,186 @@
+{
+  "base_zip_sha256": "5059c73b16bb58f88c0b41e91c20df1a97d82147ded18ca44dff619b024448e6",
+  "source_changes": [
+    {
+      "file": "admin/api/action.php",
+      "change": "modified",
+      "before_sha256": "7bb0a45f18e18c353cefe6eeebcae9888df708a183d7209c0e46b47ec5b41d82",
+      "after_sha256": "6486649cc66afa6f36582b5d0df42d081dac0d8c14558a9c893d23622a77c9c6"
+    },
+    {
+      "file": "admin/api/settings.php",
+      "change": "modified",
+      "before_sha256": "aad690b640a91666dda3d9d6915ac1574c8a616298db854c9aa3bdd13f62b721",
+      "after_sha256": "789b71426baebc311a5e731889cd476469c224b65295cf762331513efd47df4f"
+    },
+    {
+      "file": "admin/api/sms-test.php",
+      "change": "added",
+      "before_sha256": null,
+      "after_sha256": "c07a229a7287f72f8cec64840af6e7bd2da2e8701402cd5fd96c4132229066d5"
+    },
+    {
+      "file": "admin/appointments.php",
+      "change": "modified",
+      "before_sha256": "8046a84971315bbdfc668f9e661eefa98a5ebf45fa7fa712c38be9148349a71c",
+      "after_sha256": "ec3a568b7352a327e1cb68b9dc1e2506b24742df0067ebcf21e33796a2344b63"
+    },
+    {
+      "file": "admin/assets/appointments.js",
+      "change": "modified",
+      "before_sha256": "889147d79ac61e555d711b5d035bd8b9918f4f45cf4baf9480feb6a90011dc9c",
+      "after_sha256": "02912cb92e96bc2ccdb29d6fcc0dd247742c35cba21e3e5823daa37b038879ee"
+    },
+    {
+      "file": "admin/assets/settings.js",
+      "change": "modified",
+      "before_sha256": "70a493f469ed5b1485e621aa0b7ab667e71b53c0287549ad25f0a07b2af4b19e",
+      "after_sha256": "3cdde1f4cc1e5784b319888e0386c23788d68929f4ab51983ba26538bbf392bc"
+    },
+    {
+      "file": "admin/assets/sms.js",
+      "change": "modified",
+      "before_sha256": "e03786b6e003af8e077fc8cfab8132bb5cd2161e1bcd50eafe6f399aec0e43bb",
+      "after_sha256": "1ad01ca2512a6c2fb75d15ef128c4ca1e620f2844c7b6c6a4e99c9e2756ff202"
+    },
+    {
+      "file": "admin/partials/sms-pattern-settings.php",
+      "change": "added",
+      "before_sha256": null,
+      "after_sha256": "45ac126823623739d46b3719cf482f781f6404790bcfe2372a82efec29934edd"
+    },
+    {
+      "file": "admin/settings.php",
+      "change": "modified",
+      "before_sha256": "52e6ebc6d98389b5fd9b7d0b4f15665065d48430935abc94a7f32a857502ba23",
+      "after_sha256": "09d2a112f9cd010f6c9fe69ed16cfa5459a94ef5639ce37283a6bece2e94e00e"
+    },
+    {
+      "file": "admin/sms.php",
+      "change": "modified",
+      "before_sha256": "7b8013604617b5371940ec64c3a1f596c73ff8acd81d3bfb865c64b7fac0cfa0",
+      "after_sha256": "8c4c2f56a7731c29a19c8fc3e2b6915f0b73a8ea31b7e03e16d0a6d443d831c9"
+    },
+    {
+      "file": "app/Installer.php",
+      "change": "modified",
+      "before_sha256": "1afbdc8c99f1551272b6bdfd82bb8195a0c1a83744f9f44208b3046ff0d5f3b9",
+      "after_sha256": "60adbb2fd0b12433cd474fcd18968fe29029c6f23fe254b55bc8bcbf88ac4267"
+    },
+    {
+      "file": "app/RateLimiter.php",
+      "change": "modified",
+      "before_sha256": "18d7cf1fd30ce8b87090a7b2adf1d845f70f193c8d117732a96ccf76fc1bd497",
+      "after_sha256": "cace6304bb640d158256a02bf5ec91577433cc77f6327c44449fdad2f52ec3cf"
+    },
+    {
+      "file": "app/Sms/Credentials.php",
+      "change": "added",
+      "before_sha256": null,
+      "after_sha256": "ff42b0bb77df2dc8f7a390446fb19bc4dc037e5bb0cfbc5708fa69a3abe44b31"
+    },
+    {
+      "file": "app/Sms/GenericJsonProvider.php",
+      "change": "modified",
+      "before_sha256": "79c68b9dd19d3d702832296ce59235184726f900aed74f268495719fedde70cd",
+      "after_sha256": "dacf1f547ed6963e78063b2825a9dbdad2292e6830d77dc739810cd4c633ac69"
+    },
+    {
+      "file": "app/Sms/HttpClient.php",
+      "change": "modified",
+      "before_sha256": "eeb1a0a8a6336338b7da5f532af632cd0f26d4a98aa699bb1b04f9dfb7ab6a98",
+      "after_sha256": "7eff946b07d992cd64aa83dd96cf54c80a26ad75c6cd513918516f282b1de2e4"
+    },
+    {
+      "file": "app/Sms/HttpTransport.php",
+      "change": "added",
+      "before_sha256": null,
+      "after_sha256": "ed1664814cb9732ecea484439d89630d743e60f1effd8803996993af99f00d44"
+    },
+    {
+      "file": "app/Sms/IpPanelProvider.php",
+      "change": "modified",
+      "before_sha256": "0114e674c978023de87ad9a3e81c2930255023cd4233b7e242a8f8dcd7b20137",
+      "after_sha256": "63a7958fa4394179611192a3b2d53048cc04ca63014c46e077c9e2e52ee5a2f1"
+    },
+    {
+      "file": "app/Sms/KavenegarProvider.php",
+      "change": "modified",
+      "before_sha256": "7e240f580c780fbabaceb9de3572c624360bc645345d05e4c563d0531a0138c1",
+      "after_sha256": "d2c48993474f1ee5c5f7bf1c56039aa8d608ca09a9fa9ae0733ff3c7b2c0aae5"
+    },
+    {
+      "file": "app/Sms/MelipayamakProvider.php",
+      "change": "modified",
+      "before_sha256": "915bdb7500df11d6722e0704ebf6d830bc4b796482aa323fd3114d6d352aca07",
+      "after_sha256": "7607c19bc193aad7dfb6ff1d052a66a6269ea910919b593ad63ab1dd0b1709de"
+    },
+    {
+      "file": "app/Sms/PatternConfig.php",
+      "change": "added",
+      "before_sha256": null,
+      "after_sha256": "f35353800dd89cdc43396387004eeef392318ff66a189f3adafd3b13e61b5c77"
+    },
+    {
+      "file": "app/Sms/ResponseLog.php",
+      "change": "added",
+      "before_sha256": null,
+      "after_sha256": "fb4fdbebccfe140fca8e6e96e3ea964999182fa127c7472255eedb50f1349fc8"
+    },
+    {
+      "file": "app/Sms/SmsResult.php",
+      "change": "modified",
+      "before_sha256": "9a270680440bfa82124e4df943d7bcde8aa8b500d573c7eafc901a9c13942173",
+      "after_sha256": "9dbf15c2e881f038b7226fa0b9a1697613b0027e1ee74cc6cf04708e5ad523e8"
+    },
+    {
+      "file": "app/Sms/TransportException.php",
+      "change": "added",
+      "before_sha256": null,
+      "after_sha256": "0a602067d0eb12273f77ba0910232096dd5ea59bf9a39458f65abc3a15d1ccf0"
+    },
+    {
+      "file": "app/SmsService.php",
+      "change": "modified",
+      "before_sha256": "a8cd193d529fc78d767112b759775bd133e02617ad66d5c0536cdd3348c86f40",
+      "after_sha256": "e8f2ead14ab352a6be44666096c75e33407bb9e9dbbfb2c4af1ca292b3cbe220"
+    },
+    {
+      "file": "tests/fixtures/http_simulated_provider.php",
+      "change": "added",
+      "before_sha256": null,
+      "after_sha256": "57e68b7de08bc4546f1f03c2624627dc70a8bdf7a889240273e538e986796e91"
+    },
+    {
+      "file": "tests/fixtures/sms_concurrency_worker.php",
+      "change": "added",
+      "before_sha256": null,
+      "after_sha256": "ab11780f56c20b33467e7de314a82ee662b214cb6fb88714ba63c671ac34d5a4"
+    },
+    {
+      "file": "tests/fixtures/sms_fake_factory.php",
+      "change": "added",
+      "before_sha256": null,
+      "after_sha256": "1f2fac1f94e8b11167ae7857f70dc4431f82c1f05ddffca95f6c5735a5b3cc7b"
+    },
+    {
+      "file": "tests/sms_http_transport_regression.php",
+      "change": "added",
+      "before_sha256": null,
+      "after_sha256": "7867ddff1e39b222cb90d7152896cc9f2d2f053b8fdff35c1e9c12b0ee24cf2a"
+    },
+    {
+      "file": "tests/sms_provider_regression.php",
+      "change": "added",
+      "before_sha256": null,
+      "after_sha256": "67b6a8931b4e85154c5cd0bb1cb7d6e598ed9a0f6aac7e2deb3b159df26b33e5"
+    },
+    {
+      "file": "tests/sms_queue_regression.php",
+      "change": "added",
+      "before_sha256": null,
+      "after_sha256": "5a594192ead5f73adce8286717e2cc31ddb3942a105506feb6fd7f42e3a67860"
+    }
+  ],
+  "note": "Documentation and evidence are additional; no original source/data files removed."
+}

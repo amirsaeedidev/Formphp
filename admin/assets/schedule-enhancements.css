@@ -1,0 +1,20 @@
+/* Split-shift and safer weekly-copy controls. */
+.weekly-days{grid-template-columns:repeat(3,minmax(240px,1fr))}
+.schedule-mode-field{display:grid;gap:5px}
+.schedule-mode-field>span{color:var(--muted);font-size:8px;font-weight:700}
+.schedule-mode-field select{width:100%;height:37px;padding:0 9px;border:1px solid var(--border);border-radius:9px;outline:0;color:var(--text);background:var(--surface-2);font-size:9px}
+.schedule-mode-field select:focus{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 12%,transparent)}
+.shift-group{padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.shift-group>b{display:block;margin-bottom:6px;color:var(--primary-dark);font-size:8px}
+.shift-time-pair{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.interval-field{margin-top:1px}
+.weekday-card.is-disabled .schedule-mode-field,.weekday-card.is-disabled .weekday-fields{opacity:.5;pointer-events:none}
+.copy-weekly{grid-template-columns:minmax(150px,.7fr) 140px minmax(330px,1.5fr) auto}
+.copy-target-wrap{display:grid;gap:7px}
+.copy-target-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.copy-target-actions>span{margin-left:auto;color:var(--muted);font-size:8px}
+.copy-target-actions button{padding:3px 7px;border:1px solid var(--border);border-radius:7px;color:var(--primary-dark);background:var(--surface);font-size:7px;font-weight:750}
+.copy-weekly>button:disabled{opacity:.5;cursor:not-allowed}
+.custom-range-box{margin-top:12px;padding:14px;border:1px solid color-mix(in srgb,#b04058 22%,var(--border));border-radius:14px;background:color-mix(in srgb,#b04058 4%,var(--surface))}.custom-range-box>p{margin:3px 0 11px;color:var(--muted);font-size:8px;line-height:1.9}.custom-range-form{display:grid;grid-template-columns:minmax(120px,1fr) minmax(120px,1fr) auto;gap:8px;align-items:end}.custom-range-form label{display:grid;gap:5px;color:var(--muted);font-size:8px;font-weight:700}.custom-range-form input{width:100%;height:39px;padding:0 9px;border:1px solid var(--border);border-radius:9px;color:var(--text);background:var(--surface-2)}.custom-range-form button{min-height:39px}.custom-block-list{display:grid;gap:7px;margin-top:11px}.custom-block-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}.custom-block-row span{display:grid;gap:2px}.custom-block-row strong{font-size:9px}.custom-block-row small,.custom-block-empty{color:var(--muted);font-size:8px}.custom-block-empty{margin-top:10px;padding:10px;border:1px dashed var(--border);border-radius:9px;text-align:center}
+@media(max-width:1250px){.weekly-days{grid-template-columns:repeat(2,minmax(250px,1fr))}.copy-weekly{grid-template-columns:1fr 140px 1.5fr}.copy-weekly>button{grid-column:3}}
+@media(max-width:760px){.custom-range-form{grid-template-columns:1fr 1fr}.custom-range-form button{grid-column:1/-1}.custom-block-row{align-items:stretch;flex-direction:column}.custom-block-row button{width:100%}.weekly-days{grid-template-columns:1fr}.copy-weekly{grid-template-columns:1fr}.copy-target-wrap,.copy-weekly>button{grid-column:auto}.copy-weekly>button{width:100%}.schedule-mode-field select,.compact-field input{font-size:16px}}

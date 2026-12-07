@@ -1,0 +1,96 @@
+{
+    "passed": true,
+    "generated_at": "2026-09-08T17:11:38+03:30",
+    "checks": {
+        "schema_tables": {
+            "passed": true,
+            "details": {
+                "tables": [
+                    "activity_logs",
+                    "admins",
+                    "appointments",
+                    "bale_payment_intents",
+                    "blocked_times",
+                    "booking_guards",
+                    "business_hours",
+                    "customers",
+                    "notifications",
+                    "payment_receipts",
+                    "payments",
+                    "rate_limits",
+                    "schedule_overrides",
+                    "schema_migrations",
+                    "security_events",
+                    "services",
+                    "settings",
+                    "sms_logs",
+                    "waiting_list"
+                ]
+            }
+        },
+        "foreign_keys": {
+            "passed": true,
+            "details": []
+        },
+        "mysql_driver": {
+            "passed": true,
+            "details": null
+        },
+        "native_prepares": {
+            "passed": true,
+            "details": null
+        },
+        "encoding": {
+            "passed": true,
+            "details": null
+        },
+        "appointment_slot_guard": {
+            "passed": true,
+            "details": null
+        },
+        "hourly_booking_guard": {
+            "passed": true,
+            "details": null
+        },
+        "removed_staff_and_discounts": {
+            "passed": true,
+            "details": []
+        },
+        "no_runtime_mock_business_data": {
+            "passed": true,
+            "details": []
+        },
+        "strict_csp_compatible_scripts": {
+            "passed": true,
+            "details": []
+        },
+        "obsolete_admin_pages": {
+            "passed": true,
+            "details": null
+        },
+        "no_known_sensitive_public_files": {
+            "passed": true,
+            "details": []
+        }
+    },
+    "database_counts": {
+        "activity_logs": 2,
+        "admins": 1,
+        "appointments": 0,
+        "bale_payment_intents": 0,
+        "blocked_times": 0,
+        "booking_guards": 0,
+        "business_hours": 0,
+        "customers": 0,
+        "notifications": 0,
+        "payment_receipts": 0,
+        "payments": 0,
+        "rate_limits": 0,
+        "schedule_overrides": 0,
+        "security_events": 2,
+        "services": 1,
+        "settings": 55,
+        "sms_logs": 0,
+        "waiting_list": 0
+    }
+}

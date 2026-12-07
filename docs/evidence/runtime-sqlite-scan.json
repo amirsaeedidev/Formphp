@@ -1,0 +1,16 @@
+{
+  "sql_fragments_reviewed": 304,
+  "sqlite_runtime_sql_calls": [],
+  "intentional_legacy_file_extension_references": [
+    {
+      "file": "app/BackupService.php",
+      "line": 34,
+      "sql_fragment": "'/*.{mbbackup,sqlite,sqlite3,db}'"
+    },
+    {
+      "file": "app/BackupService.php",
+      "line": 44,
+      "sql_fragment": "'/^[a-z0-9][a-z0-9_-]{1,150}\\.(mbbackup|sqlite|sqlite3|db)$/iD'"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "date": "2026-09-08",
+  "php": "8.4.24",
+  "mariadb": "11.8.6",
+  "checks": {
+    "provider-tests.log": 82,
+    "http-transport-tests.log": 31,
+    "queue-tests.log": 33,
+    "browser-tests.log": 30,
+    "regression-http.log": 63,
+    "regression-schedule.log": 25,
+    "regression-bale_payment.log": 19,
+    "regression-platform_enhancements.log": 28,
+    "regression-mysql_safety.log": 21,
+    "optional-xml-tests.log": 2
+  },
+  "total_checks": 334,
+  "php_lint_files": 103,
+  "javascript_syntax_files": 13,
+  "live_sms_sent": false,
+  "provider_network": "simulated only",
+  "production_factory_unchanged": true,
+  "schema_version": 16,
+  "schema_change_required": false
+}

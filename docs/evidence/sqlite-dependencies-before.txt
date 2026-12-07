@@ -1,0 +1,118 @@
+project/.gitignore:1:/storage/app.sqlite
+project/.gitignore:2:/storage/app.sqlite-shm
+project/.gitignore:3:/storage/app.sqlite-wal
+project/.htaccess:16:<FilesMatch "\.(sqlite|sqlite3|db|sql|log|jsonl|md)$">
+project/admin/backup-file.php:12:header('Content-Type: application/vnd.sqlite3');
+project/admin/settings.php:22:<div class="content-grid"><section id="account" class="panel"><div class="panel-heading"><div><span class="heading-icon pink"><?=sideIcon('user')?></span><span><h2>رمز حساب</h2><p>حداقل طول فعلی: <?=$strongPasswordPolicy?'۱۲ نویسه همراه حرف و عدد':'۶ نویسه'?>.</p></span></div></div><form class="admin-form ajax-form" data-endpoint="<?= app_url('/admin/api/settings.php') ?>" data-type="password"><div class="form-grid"><div class="form-field wide"><label>رمز فعلی</label><input name="current_password" type="password" autocomplete="current-password" required></div><div class="form-field"><label>رمز جدید</label><input name="new_password" type="password" minlength="<?=$strongPasswordPolicy?12:6?>" autocomplete="new-password" required></div><div class="form-field"><label>تکرار رمز جدید</label><input name="new_password_confirmation" type="password" minlength="<?=$strongPasswordPolicy?12:6?>" autocomplete="new-password" required></div><div class="form-field wide"><button class="form-submit" type="submit">تغییر رمز عبور</button></div></div></form></section><section id="backups" class="panel backup-panel"><div class="panel-heading"><div><span class="heading-icon lilac"><?=sideIcon('activity')?></span><span><h2>پشتیبان‌گیری و بازیابی</h2><p>فایل‌ها در `BACKUP` ساخته، اعتبارسنجی و برای دانلود یا بازیابی آماده می‌شوند.</p></span></div></div><form class="admin-form ajax-form" data-endpoint="<?=app_url('/admin/api/settings.php')?>" data-type="backup"><button class="form-submit" type="submit">ساخت نسخه پشتیبان اکنون</button></form><div class="backup-list"><?php if(!$backups):?><div class="backup-empty">هنوز فایل پشتیبانی ساخته نشده است.</div><?php else:?><?php foreach($backups as$backup):?><article class="backup-item" data-backup="<?=Helpers::e($backup['name'])?>"><div><strong><?=Helpers::e($backup['name'])?></strong><small><?=Helpers::e(Helpers::jalaliDateTime($backup['created_at']))?> · <?=Helpers::faNumber((int)ceil($backup['size']/1024))?> کیلوبایت · Schema <?=Helpers::faNumber((int)$backup['schema_version'])?> · <?=Helpers::e($backup['reason'])?></small></div><span class="backup-integrity <?=$backup['valid']?'is-valid':'is-invalid'?>"><?=$backup['valid']?'سالم':'نامعتبر'?></span><div class="backup-actions"><a class="mini-button" href="<?=app_url('/admin/backup-file.php?file='.rawurlencode($backup['name']))?>">دانلود</a><?php if($backup['valid']):?><button class="mini-button restore-backup" type="button">بازیابی</button><?php endif;?><button class="mini-button danger delete-backup" type="button">حذف</button></div></article><?php endforeach;?><?php endif;?></div><form id="uploadBackupForm" class="backup-upload-form" data-endpoint="<?=app_url('/admin/api/backup.php')?>" enctype="multipart/form-data"><strong>بازیابی با فایل آپلودی</strong><p>فایل SQLite همین سامانه را انتخاب کنید. پیش از جایگزینی، یک نسخه «پیش از بازیابی» خودکار ساخته می‌شود.</p><input id="backupUploadInput" type="file" accept=".sqlite,.sqlite3,.db,application/vnd.sqlite3" required><label>رمز فعلی حساب<input id="backupUploadPassword" type="password" autocomplete="current-password" required></label><button class="mini-button" type="submit">اعتبارسنجی، آپلود و بازیابی</button></form></section></div>
+project/AUDIT-REPORT.md:7:پروژه واقعی در همان ساختار PHP و SQLite موجود اصلاح و آزمون شد. نسخه تحویلی کاملاً فارسی و راست‌به‌چپ است، داده ساختگی تولید نمی‌کند، روی دامنه اصلی و زیرپوشه کار می‌کند و برای اجرا به Node.js نیاز ندارد. ابزارها و وابستگی‌های موقت حذف شدند؛ رگرسیون‌های خودپاک‌شونده زمان‌بندی و بله‌پی و تصاویر بازبینی Responsive نگه داشته شدند.
+project/AUDIT-REPORT.md:23:9. **خطای `There is no active transaction` هنگام افزودن خدمت:** علت از کد و تفاوت رفتار نسخه‌های PDO_SQLite روی هاست اشتراکی بود، نه از داده خدمت. `BEGIN IMMEDIATE` قبلاً با `PDO::commit()` پایان می‌یافت؛ اکنون تراکنش SQL با `COMMIT`/`ROLLBACK` متناظر پایان می‌یابد و ذخیره خدمت از Endpoint واقعی با HTTP 200 آزمون شد.
+project/AUDIT-REPORT.md:89:- `PRAGMA integrity_check`: `ok`
+project/AUDIT-REPORT.md:90:- `PRAGMA foreign_key_check`: بدون تخلف
+project/AUDIT-REPORT.md:96:- نسخه واقعی و محافظت‌شده پیش از چرخه مهاجرت در `storage/backups/backup-pre-migration-schema13-20260824-0445.sqlite` با Checksum مستقل باقی مانده است. ارتقای Schema 14→15 ابتدا روی کپی Production آزمون و سپس روی دیتابیس اصلی اجرا شد؛ شمار همه رکوردهای هسته قبل/بعد ثابت ماند. Snapshot سالم پس از مهاجرت `storage/backups/20260824-112341-post-schema15-d33c14.sqlite` با SHA-256 مستقل و Manifest مهاجرت نگهداری می‌شود. نتیجه نهایی `integrity_check=ok` و تخلف Foreign Key صفر است.
+project/AUDIT-REPORT.md:100:- نسخه‌های SQLite فقط در `storage/backups/` ساخته و با نام Allowlist‌شده، Permission محدود، سلامت، Schema، جداول هسته و Foreign Key اعتبارسنجی می‌شوند.
+project/AUDIT-REPORT.md:102:- منبع Restore پیش از Rotation در Staging مستقل کپی می‌شود، Snapshot «پیش از بازیابی» ساخته و انتقال با SQLite Backup API انجام می‌شود؛ شکست، دیتابیس قبلی را Rollback می‌کند و موفقیت همه نشست‌ها را منقضی می‌سازد.
+project/CPANEL-DEPLOY.md:9:- افزونه‌های `pdo_sqlite`، `sqlite3`، `mbstring`، `curl` و `fileinfo` را فعال کنید.
+project/CPANEL-DEPLOY.md:51:- `storage/app.sqlite` و فایل پشتیبان SQLite: مقدار `640`؛ در صورت نیاز نوشتن گروهی `660`.
+project/CPANEL-DEPLOY.md:63:1. `storage/app.sqlite` و فایل‌های احتمالی `-wal` و `-shm` را حذف کنید.
+project/CPANEL-DEPLOY.md:90:- `/storage/app.sqlite`
+project/CPANEL-DEPLOY.md:151:- بازیابی فایل موجود یا فایل آپلودی فقط با رمز فعلی مالک، اعتبارسنجی SQLite و ساخت خودکار نسخه «پیش از بازیابی» انجام می‌شود. پس از Restore موفق همه نشست‌ها منقضی می‌شوند.
+project/CPANEL-DEPLOY.md:153:- `storage/app.sqlite`، `storage/backups`، `storage/receipts`، `assets/uploads` و `storage/.app-key` را در Backup زمان‌بندی‌شده cPanel قرار دهید. پشتیبان دیتابیس به‌تنهایی فایل‌های رسید، Branding و کلید را در خود ندارد.
+project/README.md:3:سامانه رزرو تک‌منبعی فارسی و راست‌به‌چپ با تقویم جلالی، کارت‌به‌کارت، پرداخت اختیاری بله‌پی، رسید محافظت‌شده، پیامک و پنل مدیریت مبتنی بر نقش است. همه آمار، نمودارها، نوبت‌ها، پرداخت‌ها، رسیدها و گزارش‌ها مستقیماً از SQLite خوانده می‌شوند؛ پایگاه‌داده خالی فقط صفر و وضعیت خالی واقعی نمایش می‌دهد.
+project/README.md:8:- افزونه‌های `pdo_sqlite`، `sqlite3`، `mbstring`، `curl` و `fileinfo`
+project/README.md:18:DB_PATH=/absolute/protected/path/app.sqlite
+project/README.md:184:1. پیش از تبدیل Legacy، یک پشتیبان SQLite سازگار در `storage/backups/` ساخته می‌شود.
+project/README.md:200:همه نسخه‌های ساخته‌شده در پوشه محافظت‌شده `storage/backups/` قرار می‌گیرند و سامانه ۱۰ نسخه عادی آخر را با Permission محدود نگه می‌دارد. مالک در پنل می‌تواند فهرست نسخه‌ها، سلامت، Schema، حجم و علت ساخت را ببیند، نسخه سالم را دانلود کند، با رمز فعلی بازیابی کند، یا فایل SQLite همین سامانه را مستقیم آپلود و بازیابی کند.
+project/README.md:202:بازیابی فقط فایل دارای `integrity_check=ok`، بدون تخلف Foreign Key، با جداول هسته و Schema پشتیبانی‌شده را می‌پذیرد. منبع انتخابی پیش از Rotation در مسیر Staging مستقل کپی می‌شود، یک Snapshot خودکار «پیش از بازیابی» ساخته می‌شود، انتقال با SQLite Backup API انجام می‌شود و در خطا Rollback می‌شود. پس از موفقیت، نشست مدیریت منقضی می‌شود و ورود دوباره لازم است.
+project/api/submit.php:69:        $customer=$pdo->prepare('INSERT INTO customers(name,phone,created_at,updated_at) VALUES(:name,:phone,:now,:now) ON CONFLICT(phone) DO UPDATE SET name=excluded.name,updated_at=excluded.updated_at');
+project/app/BackupService.php:8:use SQLite3;
+project/app/BackupService.php:27:        $path=self::directory().'/'.date('Ymd-His').'-'.$reason.'-'.bin2hex(random_bytes(3)).'.sqlite';
+project/app/BackupService.php:28:        $pdo->exec('PRAGMA wal_checkpoint(FULL)');
+project/app/BackupService.php:29:        $pdo->exec('VACUUM INTO '.$pdo->quote($path));
+project/app/BackupService.php:38:        $files=glob(self::directory().'/*.sqlite')?:[];
+project/app/BackupService.php:55:        if(!preg_match('/^[0-9]{8}-[0-9]{6}-[a-z0-9_-]+-[a-f0-9]{6}\.sqlite$/i',$name))throw new RuntimeException('نام فایل پشتیبان معتبر نیست.');
+project/app/BackupService.php:71:        if(!preg_match('/\.(?:sqlite|sqlite3|db)$/i',$original))throw new RuntimeException('فقط فایل دیتابیس SQLite قابل بارگذاری است.');
+project/app/BackupService.php:72:        $path=self::directory().'/'.date('Ymd-His').'-uploaded-'.bin2hex(random_bytes(3)).'.sqlite';
+project/app/BackupService.php:99:        if(!class_exists(SQLite3::class))throw new RuntimeException('افزونه SQLite3 برای بررسی پشتیبان فعال نیست.');
+project/app/BackupService.php:100:        $db=new SQLite3($path,SQLITE3_OPEN_READONLY);
+project/app/BackupService.php:103:            $integrity=(string)$db->querySingle('PRAGMA integrity_check');
+project/app/BackupService.php:107:                $stmt=$db->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=:name");$stmt->bindValue(':name',$table,SQLITE3_TEXT);
+project/app/BackupService.php:120:        $sourceDb=new SQLite3($source,SQLITE3_OPEN_READONLY);$destinationDb=new SQLite3($destination,SQLITE3_OPEN_READWRITE);
+project/app/BackupService.php:130:        $files=glob(self::directory().'/*.sqlite')?:[];
+project/app/BalePayService.php:270:                $customer = $pdo->prepare('INSERT INTO customers(name,phone,created_at,updated_at) VALUES(:name,:phone,:now,:now) ON CONFLICT(phone) DO UPDATE SET name=excluded.name,updated_at=excluded.updated_at');
+project/app/Database.php:16:        return (string)(getenv('DB_PATH') ?: dirname(__DIR__) . '/storage/app.sqlite');
+project/app/Database.php:29:        $pdo = new PDO('sqlite:' . $path, null, null, [
+project/app/Database.php:34:        $pdo->exec('PRAGMA foreign_keys = ON');
+project/app/Database.php:35:        $pdo->exec('PRAGMA busy_timeout = 8000');
+project/app/Database.php:36:        $pdo->exec('PRAGMA journal_mode = WAL');
+project/app/Database.php:37:        $pdo->exec('PRAGMA synchronous = NORMAL');
+project/app/Database.php:90:            $insert = $pdo->prepare("INSERT OR IGNORE INTO settings(setting_key,setting_value,value_type,updated_by,updated_at) VALUES(:key,'0','boolean',NULL,:now)");
+project/app/Database.php:106:            $insert = $pdo->prepare("INSERT OR IGNORE INTO settings(setting_key,setting_value,value_type,updated_by,updated_at) VALUES(:key,'','string',NULL,:now)");
+project/app/Database.php:117:                $insert = $pdo->prepare("INSERT OR IGNORE INTO settings(setting_key,setting_value,value_type,updated_by,updated_at) VALUES(:key,:value,'integer',NULL,:now)");
+project/app/Database.php:137:                $insert = $pdo->prepare("INSERT OR IGNORE INTO settings(setting_key,setting_value,value_type,updated_by,updated_at) VALUES(:key,:value,:type,NULL,:now)");
+project/app/Database.php:154:            $insert = $pdo->prepare("INSERT OR IGNORE INTO settings(setting_key,setting_value,value_type,updated_by,updated_at) VALUES(:key,:value,:type,NULL,:now)");
+project/app/Database.php:175:                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/app/Database.php:209:                $insert = $pdo->prepare("INSERT OR IGNORE INTO settings(setting_key,setting_value,value_type,updated_by,updated_at) VALUES(:key,:value,:type,NULL,:now)");
+project/app/Database.php:233:                $insert = $pdo->prepare("INSERT OR IGNORE INTO settings(setting_key,setting_value,value_type,updated_by,updated_at) VALUES(:key,:value,:type,NULL,:now)");
+project/app/Database.php:254:            $insert = $pdo->prepare("INSERT OR IGNORE INTO settings(setting_key,setting_value,value_type,updated_by,updated_at) VALUES(:key,:value,:type,NULL,:now)");
+project/app/Database.php:260:        $stmt = $pdo->prepare('INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (:version, :now)');
+project/app/Database.php:267:        $pdo->exec('PRAGMA foreign_keys = OFF');
+project/app/Database.php:272:                id INTEGER PRIMARY KEY AUTOINCREMENT,admin_id INTEGER,actor_type TEXT NOT NULL DEFAULT 'admin',action TEXT NOT NULL,
+project/app/Database.php:306:                id INTEGER PRIMARY KEY AUTOINCREMENT, tracking_code TEXT NOT NULL UNIQUE,
+project/app/Database.php:333:                id INTEGER PRIMARY KEY AUTOINCREMENT, appointment_id INTEGER NOT NULL, customer_id INTEGER NOT NULL,
+project/app/Database.php:348:                $pCreated=self::columnExists($pdo,'payments','created_at')?'created_at':"datetime('now')";$pUpdated=self::columnExists($pdo,'payments','updated_at')?'updated_at':$pCreated;
+project/app/Database.php:353:                id INTEGER PRIMARY KEY AUTOINCREMENT,payment_id INTEGER NOT NULL,appointment_id INTEGER NOT NULL,customer_id INTEGER NOT NULL,
+project/app/Database.php:366:                id INTEGER PRIMARY KEY AUTOINCREMENT,day_of_week INTEGER NOT NULL CHECK(day_of_week BETWEEN 0 AND 6),shift_start TEXT NOT NULL,shift_end TEXT NOT NULL,
+project/app/Database.php:371:                $pdo->exec("INSERT OR IGNORE INTO business_hours_v3(day_of_week,shift_start,shift_end,active,created_at,updated_at) SELECT day_of_week,shift_start,shift_end,active,created_at,updated_at FROM business_hours$hoursWhere");
+project/app/Database.php:373:                    $pdo->exec("INSERT OR IGNORE INTO business_hours_v3(day_of_week,shift_start,shift_end,active,created_at,updated_at) SELECT day_of_week,shift_start,shift_end,active,created_at,updated_at FROM business_hours");
+project/app/Database.php:378:                id INTEGER PRIMARY KEY AUTOINCREMENT,starts_at TEXT NOT NULL,ends_at TEXT NOT NULL,reason TEXT,created_by INTEGER,created_at TEXT NOT NULL,
+project/app/Database.php:387:                id INTEGER PRIMARY KEY AUTOINCREMENT,customer_id INTEGER NOT NULL,service_id INTEGER NOT NULL,preferred_date_from TEXT NOT NULL,preferred_date_to TEXT NOT NULL,
+project/app/Database.php:395:                id INTEGER PRIMARY KEY AUTOINCREMENT,appointment_id INTEGER,customer_id INTEGER,purpose TEXT NOT NULL CHECK(purpose IN('admin_new_booking','customer_confirmation','manual')),
+project/app/Database.php:414:            $violations = $pdo->query('PRAGMA foreign_key_check')->fetchAll();
+project/app/Database.php:416:            $pdo->exec("INSERT OR REPLACE INTO schema_migrations(version,applied_at) VALUES(3,'" . date('Y-m-d H:i:s') . "')");
+project/app/Database.php:417:            // BEGIN IMMEDIATE is an SQL-level transaction. Some PDO_SQLite versions do not
+project/app/Database.php:424:            $pdo->exec('PRAGMA foreign_keys = ON');
+project/app/Database.php:447:        $stmt = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=:name");
+project/app/Database.php:455:        foreach ($pdo->query('PRAGMA table_info(' . $table . ')')->fetchAll() as $row) if ($row['name'] === $column) return true;
+project/app/Database.php:465:                // PDO_SQLite does not consistently track SQL-level BEGIN IMMEDIATE across
+project/app/Database.php:466:                // PHP/SQLite versions. Pair SQL BEGIN with SQL COMMIT/ROLLBACK to avoid
+project/app/RateLimiter.php:41:            $upsert=$pdo->prepare('INSERT INTO rate_limits(action,subject_hash,window_started_at,request_count,blocked_until,updated_at) VALUES(:action,:hash,:window,:count,:blocked,:now) ON CONFLICT(action,subject_hash) DO UPDATE SET window_started_at=excluded.window_started_at,request_count=excluded.request_count,blocked_until=excluded.blocked_until,updated_at=excluded.updated_at');
+project/app/ScheduleService.php:271:            $stmt=$pdo->prepare("INSERT OR IGNORE INTO blocked_times(starts_at,ends_at,reason,block_type,created_by,created_at,updated_at)VALUES(:start,:end,:reason,'slot',:admin,:now,:now)");
+project/app/ScheduleService.php:332:                ON CONFLICT(override_date)DO UPDATE SET is_closed=1,created_by=excluded.created_by,updated_at=excluded.updated_at");
+project/app/ScheduleService.php:359:                ON CONFLICT(override_date)DO UPDATE SET is_closed=0,shift_start=excluded.shift_start,shift_end=excluded.shift_end,slot_interval_minutes=excluded.slot_interval_minutes,created_by=excluded.created_by,updated_at=excluded.updated_at");
+project/app/Settings.php:43:             ON CONFLICT(setting_key) DO UPDATE SET
+project/app/SmsService.php:113:        $stmt=Database::connection()->prepare('INSERT OR IGNORE INTO sms_logs(appointment_id,customer_id,purpose,idempotency_key,provider,recipient,message,status,attempt_count,max_attempts,created_at,updated_at) VALUES(:appointment,:customer,:purpose,:key,:provider,:recipient,:message,:status,0,:max,:now,:now)');
+project/database/schema.sql:1:PRAGMA foreign_keys = ON;
+project/database/schema.sql:9:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/database/schema.sql:11:    username TEXT NOT NULL COLLATE NOCASE UNIQUE,
+project/database/schema.sql:22:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/database/schema.sql:37:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/database/schema.sql:54:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/database/schema.sql:68:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/database/schema.sql:85:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/database/schema.sql:108:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/database/schema.sql:144:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/database/schema.sql:157:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/database/schema.sql:198:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/database/schema.sql:220:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/database/schema.sql:247:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/database/schema.sql:261:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/database/schema.sql:287:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/database/schema.sql:314:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/database/schema.sql:342:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+project/scripts/audit.php:12:$tables=$pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
+project/scripts/audit.php:16:$integrity=(string)$pdo->query('PRAGMA integrity_check')->fetchColumn();$fkViolations=$pdo->query('PRAGMA foreign_key_check')->fetchAll();
+project/scripts/audit.php:17:$check('sqlite_integrity',$integrity==='ok',$integrity);$check('foreign_keys',$fkViolations===[],$fkViolations);
+project/scripts/audit.php:19:$appointmentSql=(string)$pdo->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='appointments'")->fetchColumn();
+project/scripts/audit.php:21:$guardIndexes=$pdo->query("PRAGMA index_list('booking_guards')")->fetchAll();$check('hourly_booking_guard',array_filter($guardIndexes,fn($x)=>(int)$x['unique']===1)!==[],$guardIndexes);
+project/scripts/audit.php:22:$appointmentIndexes=$pdo->query("PRAGMA index_list('appointments')")->fetchAll();$check('appointment_slot_guard',in_array('uq_appointments_exact_slot',array_column($appointmentIndexes,'name'),true),array_column($appointmentIndexes,'name'));
+project/scripts/audit.php:31:$sensitivePublic=[];foreach(['.env','config.php','database.sqlite','storage/database.sqlite']as$candidate)if(is_file($root.'/'.$candidate))$sensitivePublic[]=$candidate;
+project/storage/backups/20260824-112341-post-schema15-d33c14.sqlite.sha256:1:dd528bb8b4dcd70cac4883f2e7ccdf9dd2458030f6226cdf2f5385e59c982be6  storage/backups/20260824-112341-post-schema15-d33c14.sqlite
+project/storage/backups/backup-pre-migration-schema13-20260824-0445.sqlite.sha256:1:1be8e8677e8bcede2d251a2575f2dfc0ecb487515f8cd936492847a7b2b2a3eb  storage/backups/backup-pre-migration-schema13-20260824-0445.sqlite
+project/storage/backups/schema15-migration-manifest-20260824.txt:10:Post-migration VACUUM snapshot: 20260824-112341-post-schema15-d33c14.sqlite
+project/storage/backups/schema15-migration-manifest-20260824.txt:12:Protected earlier baseline: backup-pre-migration-schema13-20260824-0445.sqlite
+project/tests/bale_payment_regression.php:4:$tmp=sys_get_temp_dir().'/moein-bale-'.bin2hex(random_bytes(5)).'.sqlite';
+project/tests/platform_enhancements_regression.php:4:$tmp=sys_get_temp_dir().'/moein-enhancements-'.bin2hex(random_bytes(5)).'.sqlite';
+project/tests/platform_enhancements_regression.php:31:ok(in_array('pricing_mode',array_column($pdo->query('PRAGMA table_info(services)')->fetchAll(),'name'),true),'service pricing mode column exists');
+project/tests/platform_enhancements_regression.php:32:ok(in_array('auto_confirmed',array_column($pdo->query('PRAGMA table_info(appointments)')->fetchAll(),'name'),true),'automatic-confirmation provenance column exists');
+project/tests/platform_enhancements_regression.php:111:ok($restore['integrity']==='ok'&&$brandAfter===$brandBefore,'validated backup restores the live SQLite database');
+project/tests/schedule_regression.php:4:$tmp=sys_get_temp_dir().'/moein-schedule-'.bin2hex(random_bytes(5)).'.sqlite';

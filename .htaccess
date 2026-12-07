@@ -1,0 +1,24 @@
+Options -Indexes
+RewriteEngine On
+
+# --- Admin path obfuscation: serve /zpanel/* from /admin/* (mirrors router.php) ---
+# /admin and /admin/* (when not a real file) redirect to the hidden /zpanel path.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(?:admin)(/?.*)$ zpanel$1 [R=302,NC,L]
+# Map the public /zpanel path to the physical /admin files internally.
+RewriteRule ^(?:zpanel)(?:/(.*))?$ admin/$1 [L]
+
+RewriteRule ^(?:storage|app|database|scripts|tests|BACKUP|migration|tools|config-example|docs)(?:/|$) - [R=404,L]
+RewriteRule (^|/)\. - [R=404,L]
+RewriteRule ^(?:README\.md|AUDIT-REPORT\.md|package(?:-lock)?\.json|composer\.(?:json|lock)|router\.php)$ - [R=404,L,NC]
+
+<FilesMatch "\.(sqlite|sqlite3|db|sql|log|jsonl|md|mbbackup|partial|json|py|zip|bak|env)$">
+  Require all denied
+</FilesMatch>
+
+<Files "bale-webhook.php">
+  AcceptPathInfo On
+</Files>
+
+DirectoryIndex index.php

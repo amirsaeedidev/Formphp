@@ -1,0 +1,30 @@
+{
+  "date": "2026-09-08",
+  "checks": {
+    "integration.log": 59,
+    "guards.log": 9,
+    "browser.log": 10,
+    "regression-http.log": 63,
+    "regression-schedule.log": 25,
+    "regression-bale_payment.log": 19,
+    "regression-platform_enhancements.log": 28,
+    "regression-mysql_safety.log": 21,
+    "regression-sms_queue.log": 33,
+    "regression-sms_provider.log": 82,
+    "regression-sms_http_transport.log": 31
+  },
+  "total": 380,
+  "new_feature_checks": 78,
+  "prior_feature_checks": 302,
+  "php_lint": 106,
+  "javascript_syntax": 14,
+  "existing_runtime_files_modified": [
+    "admin/settings.php",
+    "app/Config.php",
+    "app/Database.php"
+  ],
+  "protected_source_data_and_assets_unchanged": 58,
+  "schema_change_required": false,
+  "live_sms_or_payment_sent": false,
+  "environment": "PHP 8.4.24 / MariaDB 11.8.6 / isolated local HTTP+HTTPS and Chromium"
+}

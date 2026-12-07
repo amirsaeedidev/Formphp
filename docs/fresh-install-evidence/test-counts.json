@@ -1,0 +1,17 @@
+{
+  "installer-tests": 57,
+  "installer-guards": 26,
+  "browser-tests": 12,
+  "http-root": 63,
+  "http-subfolder": 63,
+  "database-settings-integration": 59,
+  "database-settings-guards": 9,
+  "database-settings-browser": 10,
+  "regression-schedule": 25,
+  "regression-bale_payment": 19,
+  "regression-platform_enhancements": 28,
+  "regression-mysql_safety": 21,
+  "regression-sms_queue": 33,
+  "regression-sms_provider": 82,
+  "regression-sms_http_transport": 31
+}

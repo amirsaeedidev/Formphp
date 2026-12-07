@@ -1,0 +1,1959 @@
+{
+  "integrity": [
+    [
+      "ok"
+    ]
+  ],
+  "foreign_keys": [],
+  "version": 16,
+  "tables": {
+    "schema_migrations": {
+      "count": 16,
+      "columns": [
+        [
+          0,
+          "version",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "applied_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE schema_migrations (\n    version INTEGER PRIMARY KEY,\n    applied_at TEXT NOT NULL\n)",
+      "max_text_lengths": {
+        "applied_at": 19
+      }
+    },
+    "admins": {
+      "count": 1,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "name",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          2,
+          "username",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          3,
+          "password_hash",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          4,
+          "role",
+          "TEXT",
+          1,
+          "'owner'",
+          0
+        ],
+        [
+          5,
+          "active",
+          "INTEGER",
+          1,
+          "1",
+          0
+        ],
+        [
+          6,
+          "must_change_password",
+          "INTEGER",
+          1,
+          "1",
+          0
+        ],
+        [
+          7,
+          "last_login_at",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          8,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          9,
+          "updated_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE admins (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    name TEXT NOT NULL,\n    username TEXT NOT NULL COLLATE NOCASE UNIQUE,\n    password_hash TEXT NOT NULL,\n    role TEXT NOT NULL DEFAULT 'owner' CHECK (role IN ('owner','manager','operator')),\n    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),\n    must_change_password INTEGER NOT NULL DEFAULT 1 CHECK (must_change_password IN (0,1)),\n    last_login_at TEXT,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL\n)",
+      "max_text_lengths": {
+        "name": 9,
+        "username": 5,
+        "password_hash": 60,
+        "role": 5,
+        "last_login_at": 19,
+        "created_at": 19,
+        "updated_at": 19
+      }
+    },
+    "customers": {
+      "count": 0,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "name",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          2,
+          "phone",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          3,
+          "email",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          4,
+          "notes",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          5,
+          "tags",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          6,
+          "is_vip",
+          "INTEGER",
+          1,
+          "0",
+          0
+        ],
+        [
+          7,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          8,
+          "updated_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE customers (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    name TEXT NOT NULL,\n    phone TEXT NOT NULL UNIQUE,\n    email TEXT,\n    notes TEXT,\n    tags TEXT,\n    is_vip INTEGER NOT NULL DEFAULT 0 CHECK (is_vip IN (0,1)),\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL\n)",
+      "max_text_lengths": {
+        "name": null,
+        "phone": null,
+        "email": null,
+        "notes": null,
+        "tags": null,
+        "created_at": null,
+        "updated_at": null
+      }
+    },
+    "services": {
+      "count": 1,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "name",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          2,
+          "price_toman",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          3,
+          "deposit_percent",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          4,
+          "duration_minutes",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          5,
+          "buffer_minutes",
+          "INTEGER",
+          1,
+          "0",
+          0
+        ],
+        [
+          6,
+          "description",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          7,
+          "image_path",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          8,
+          "active",
+          "INTEGER",
+          1,
+          "1",
+          0
+        ],
+        [
+          9,
+          "deleted_at",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          10,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          11,
+          "updated_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          12,
+          "pricing_mode",
+          "TEXT",
+          1,
+          "'fixed'",
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE services (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    name TEXT NOT NULL,\n    price_toman INTEGER NOT NULL CHECK (price_toman >= 0),\n    deposit_percent INTEGER CHECK (deposit_percent BETWEEN 0 AND 100),\n    duration_minutes INTEGER NOT NULL CHECK (duration_minutes BETWEEN 5 AND 720),\n    buffer_minutes INTEGER NOT NULL DEFAULT 0 CHECK (buffer_minutes BETWEEN 0 AND 180),\n    description TEXT,\n    image_path TEXT,\n    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),\n    deleted_at TEXT,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL\n, pricing_mode TEXT NOT NULL DEFAULT 'fixed' CHECK(pricing_mode IN ('fixed','call')))",
+      "max_text_lengths": {
+        "name": 8,
+        "description": 0,
+        "image_path": null,
+        "deleted_at": null,
+        "created_at": 19,
+        "updated_at": 19,
+        "pricing_mode": 5
+      }
+    },
+    "notifications": {
+      "count": 0,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "admin_id",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          2,
+          "type",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          3,
+          "title",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          4,
+          "body",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          5,
+          "entity_type",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          6,
+          "entity_id",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          7,
+          "read_at",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          8,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE notifications (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    admin_id INTEGER,\n    type TEXT NOT NULL,\n    title TEXT NOT NULL,\n    body TEXT NOT NULL,\n    entity_type TEXT,\n    entity_id INTEGER,\n    read_at TEXT,\n    created_at TEXT NOT NULL,\n    FOREIGN KEY (admin_id) REFERENCES admins(id) ON DELETE CASCADE\n)",
+      "max_text_lengths": {
+        "type": null,
+        "title": null,
+        "body": null,
+        "entity_type": null,
+        "read_at": null,
+        "created_at": null
+      }
+    },
+    "settings": {
+      "count": 55,
+      "columns": [
+        [
+          0,
+          "setting_key",
+          "TEXT",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "setting_value",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          2,
+          "value_type",
+          "TEXT",
+          1,
+          "'string'",
+          0
+        ],
+        [
+          3,
+          "updated_by",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          4,
+          "updated_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE settings (\n    setting_key TEXT PRIMARY KEY,\n    setting_value TEXT,\n    value_type TEXT NOT NULL DEFAULT 'string' CHECK (value_type IN ('string','integer','boolean','json','secret')),\n    updated_by INTEGER,\n    updated_at TEXT NOT NULL,\n    FOREIGN KEY (updated_by) REFERENCES admins(id) ON DELETE SET NULL\n)",
+      "max_text_lengths": {
+        "setting_key": 39,
+        "setting_value": 121,
+        "value_type": 7,
+        "updated_at": 19
+      }
+    },
+    "activity_logs": {
+      "count": 2,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "admin_id",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          2,
+          "actor_type",
+          "TEXT",
+          1,
+          "'admin'",
+          0
+        ],
+        [
+          3,
+          "action",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          4,
+          "entity_type",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          5,
+          "entity_id",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          6,
+          "old_values",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          7,
+          "new_values",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          8,
+          "ip_address",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          9,
+          "user_agent",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          10,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE activity_logs (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    admin_id INTEGER,\n    actor_type TEXT NOT NULL DEFAULT 'admin' CHECK (actor_type IN ('admin','customer','system')),\n    action TEXT NOT NULL,\n    entity_type TEXT NOT NULL,\n    entity_id INTEGER,\n    old_values TEXT,\n    new_values TEXT,\n    ip_address TEXT,\n    user_agent TEXT,\n    created_at TEXT NOT NULL,\n    FOREIGN KEY (admin_id) REFERENCES admins(id) ON DELETE SET NULL\n)",
+      "max_text_lengths": {
+        "actor_type": 5,
+        "action": 5,
+        "entity_type": 5,
+        "old_values": null,
+        "new_values": null,
+        "ip_address": 9,
+        "user_agent": 11,
+        "created_at": 19
+      }
+    },
+    "appointments": {
+      "count": 0,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "tracking_code",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          2,
+          "customer_id",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          3,
+          "service_id",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          4,
+          "appointment_date",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          5,
+          "start_time",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          6,
+          "end_time",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          7,
+          "timezone",
+          "TEXT",
+          1,
+          "'Asia/Tehran'",
+          0
+        ],
+        [
+          8,
+          "status",
+          "TEXT",
+          1,
+          "'pending_review'",
+          0
+        ],
+        [
+          9,
+          "status_reason",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          10,
+          "status_updated_at",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          11,
+          "status_updated_by",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          12,
+          "payment_method",
+          "TEXT",
+          1,
+          "'none'",
+          0
+        ],
+        [
+          13,
+          "service_name_snapshot",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          14,
+          "price_toman_snapshot",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          15,
+          "deposit_toman_snapshot",
+          "INTEGER",
+          1,
+          "0",
+          0
+        ],
+        [
+          16,
+          "notes",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          17,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          18,
+          "updated_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          19,
+          "auto_confirmed",
+          "INTEGER",
+          1,
+          "0",
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE \"appointments\" (\n                id INTEGER PRIMARY KEY AUTOINCREMENT, tracking_code TEXT NOT NULL UNIQUE,\n                customer_id INTEGER NOT NULL, service_id INTEGER NOT NULL,\n                appointment_date TEXT NOT NULL, start_time TEXT NOT NULL, end_time TEXT NOT NULL,\n                timezone TEXT NOT NULL DEFAULT 'Asia/Tehran',\n                status TEXT NOT NULL DEFAULT 'pending_review' CHECK(status IN ('pending_review','confirmed','rejected','cancelled','completed','no_show','expired')),\n                status_reason TEXT, status_updated_at TEXT, status_updated_by INTEGER,\n                payment_method TEXT NOT NULL DEFAULT 'none' CHECK(payment_method IN ('none','card_transfer','bale_pay')),\n                service_name_snapshot TEXT NOT NULL, price_toman_snapshot INTEGER NOT NULL CHECK(price_toman_snapshot>=0),\n                deposit_toman_snapshot INTEGER NOT NULL DEFAULT 0 CHECK(deposit_toman_snapshot>=0),\n                notes TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, auto_confirmed INTEGER NOT NULL DEFAULT 0 CHECK(auto_confirmed IN (0,1)),\n                FOREIGN KEY(customer_id) REFERENCES customers(id) ON DELETE RESTRICT,\n                FOREIGN KEY(service_id) REFERENCES services(id) ON DELETE RESTRICT,\n                FOREIGN KEY(status_updated_by) REFERENCES admins(id) ON DELETE SET NULL,\n                CHECK(start_time<end_time)\n            )",
+      "max_text_lengths": {
+        "tracking_code": null,
+        "appointment_date": null,
+        "start_time": null,
+        "end_time": null,
+        "timezone": null,
+        "status": null,
+        "status_reason": null,
+        "status_updated_at": null,
+        "payment_method": null,
+        "service_name_snapshot": null,
+        "notes": null,
+        "created_at": null,
+        "updated_at": null
+      }
+    },
+    "payments": {
+      "count": 0,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "appointment_id",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          2,
+          "customer_id",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          3,
+          "amount_toman",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          4,
+          "type",
+          "TEXT",
+          1,
+          "'deposit'",
+          0
+        ],
+        [
+          5,
+          "method",
+          "TEXT",
+          1,
+          "'card_transfer'",
+          0
+        ],
+        [
+          6,
+          "status",
+          "TEXT",
+          1,
+          "'pending'",
+          0
+        ],
+        [
+          7,
+          "reference_code",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          8,
+          "approved_by",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          9,
+          "approved_at",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          10,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          11,
+          "updated_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE \"payments\" (\n                id INTEGER PRIMARY KEY AUTOINCREMENT, appointment_id INTEGER NOT NULL, customer_id INTEGER NOT NULL,\n                amount_toman INTEGER NOT NULL CHECK(amount_toman>=0), type TEXT NOT NULL DEFAULT 'deposit' CHECK(type IN ('deposit','full','refund','adjustment')),\n                method TEXT NOT NULL DEFAULT 'card_transfer' CHECK(method IN ('card_transfer','bale_pay','cash','gateway','other')),\n                status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','refunded')),\n                reference_code TEXT, approved_by INTEGER, approved_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,\n                FOREIGN KEY(appointment_id) REFERENCES appointments(id) ON DELETE CASCADE,\n                FOREIGN KEY(customer_id) REFERENCES customers(id) ON DELETE RESTRICT,\n                FOREIGN KEY(approved_by) REFERENCES admins(id) ON DELETE SET NULL\n            )",
+      "max_text_lengths": {
+        "type": null,
+        "method": null,
+        "status": null,
+        "reference_code": null,
+        "approved_at": null,
+        "created_at": null,
+        "updated_at": null
+      }
+    },
+    "payment_receipts": {
+      "count": 0,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "payment_id",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          2,
+          "appointment_id",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          3,
+          "customer_id",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          4,
+          "storage_path",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          5,
+          "original_name",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          6,
+          "mime_type",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          7,
+          "size_bytes",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          8,
+          "status",
+          "TEXT",
+          1,
+          "'pending'",
+          0
+        ],
+        [
+          9,
+          "is_suspicious",
+          "INTEGER",
+          1,
+          "0",
+          0
+        ],
+        [
+          10,
+          "review_note",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          11,
+          "reviewed_by",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          12,
+          "reviewed_at",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          13,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          14,
+          "updated_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          15,
+          "file_deleted_at",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          16,
+          "file_delete_reason",
+          "TEXT",
+          0,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE \"payment_receipts\" (\n                id INTEGER PRIMARY KEY AUTOINCREMENT,payment_id INTEGER NOT NULL,appointment_id INTEGER NOT NULL,customer_id INTEGER NOT NULL,\n                storage_path TEXT NOT NULL UNIQUE,original_name TEXT NOT NULL,mime_type TEXT NOT NULL CHECK(mime_type IN ('image/jpeg','image/png')),\n                size_bytes INTEGER NOT NULL CHECK(size_bytes>0 AND size_bytes<=5242880),status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),\n                is_suspicious INTEGER NOT NULL DEFAULT 0 CHECK(is_suspicious IN (0,1)),review_note TEXT,reviewed_by INTEGER,reviewed_at TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL, file_deleted_at TEXT, file_delete_reason TEXT,\n                FOREIGN KEY(payment_id) REFERENCES payments(id) ON DELETE CASCADE,FOREIGN KEY(appointment_id) REFERENCES appointments(id) ON DELETE CASCADE,\n                FOREIGN KEY(customer_id) REFERENCES customers(id) ON DELETE RESTRICT,FOREIGN KEY(reviewed_by) REFERENCES admins(id) ON DELETE SET NULL\n            )",
+      "max_text_lengths": {
+        "storage_path": null,
+        "original_name": null,
+        "mime_type": null,
+        "status": null,
+        "review_note": null,
+        "reviewed_at": null,
+        "created_at": null,
+        "updated_at": null,
+        "file_deleted_at": null,
+        "file_delete_reason": null
+      }
+    },
+    "business_hours": {
+      "count": 0,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "day_of_week",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          2,
+          "shift_start",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          3,
+          "shift_end",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          4,
+          "active",
+          "INTEGER",
+          1,
+          "1",
+          0
+        ],
+        [
+          5,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          6,
+          "updated_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          7,
+          "slot_interval_minutes",
+          "INTEGER",
+          0,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE \"business_hours\" (\n                id INTEGER PRIMARY KEY AUTOINCREMENT,day_of_week INTEGER NOT NULL CHECK(day_of_week BETWEEN 0 AND 6),shift_start TEXT NOT NULL,shift_end TEXT NOT NULL,\n                active INTEGER NOT NULL DEFAULT 1 CHECK(active IN(0,1)),created_at TEXT NOT NULL,updated_at TEXT NOT NULL, slot_interval_minutes INTEGER,CHECK(shift_start<shift_end),UNIQUE(day_of_week,shift_start,shift_end)\n            )",
+      "max_text_lengths": {
+        "shift_start": null,
+        "shift_end": null,
+        "created_at": null,
+        "updated_at": null
+      }
+    },
+    "blocked_times": {
+      "count": 0,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "starts_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          2,
+          "ends_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          3,
+          "reason",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          4,
+          "created_by",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          5,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          6,
+          "block_type",
+          "TEXT",
+          1,
+          "'legacy'",
+          0
+        ],
+        [
+          7,
+          "updated_at",
+          "TEXT",
+          0,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE \"blocked_times\" (\n                id INTEGER PRIMARY KEY AUTOINCREMENT,starts_at TEXT NOT NULL,ends_at TEXT NOT NULL,reason TEXT,created_by INTEGER,created_at TEXT NOT NULL, block_type TEXT NOT NULL DEFAULT 'legacy', updated_at TEXT,\n                CHECK(starts_at<ends_at),FOREIGN KEY(created_by) REFERENCES admins(id) ON DELETE SET NULL\n            )",
+      "max_text_lengths": {
+        "starts_at": null,
+        "ends_at": null,
+        "reason": null,
+        "created_at": null,
+        "block_type": null,
+        "updated_at": null
+      }
+    },
+    "waiting_list": {
+      "count": 0,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "customer_id",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          2,
+          "service_id",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          3,
+          "preferred_date_from",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          4,
+          "preferred_date_to",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          5,
+          "preferred_time_from",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          6,
+          "preferred_time_to",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          7,
+          "status",
+          "TEXT",
+          1,
+          "'waiting'",
+          0
+        ],
+        [
+          8,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          9,
+          "updated_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE \"waiting_list\" (\n                id INTEGER PRIMARY KEY AUTOINCREMENT,customer_id INTEGER NOT NULL,service_id INTEGER NOT NULL,preferred_date_from TEXT NOT NULL,preferred_date_to TEXT NOT NULL,\n                preferred_time_from TEXT,preferred_time_to TEXT,status TEXT NOT NULL DEFAULT 'waiting' CHECK(status IN('waiting','notified','booked','expired','cancelled')),\n                created_at TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(customer_id) REFERENCES customers(id) ON DELETE CASCADE,FOREIGN KEY(service_id) REFERENCES services(id) ON DELETE CASCADE,\n                CHECK(preferred_date_from<=preferred_date_to),CHECK(preferred_time_from IS NULL OR preferred_time_to IS NULL OR preferred_time_from<preferred_time_to)\n            )",
+      "max_text_lengths": {
+        "preferred_date_from": null,
+        "preferred_date_to": null,
+        "preferred_time_from": null,
+        "preferred_time_to": null,
+        "status": null,
+        "created_at": null,
+        "updated_at": null
+      }
+    },
+    "booking_guards": {
+      "count": 0,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "phone_hash",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          2,
+          "hour_bucket",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          3,
+          "appointment_id",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          4,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE booking_guards (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    phone_hash TEXT NOT NULL,\n    hour_bucket TEXT NOT NULL,\n    appointment_id INTEGER UNIQUE,\n    created_at TEXT NOT NULL,\n    UNIQUE (phone_hash, hour_bucket),\n    FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE CASCADE\n)",
+      "max_text_lengths": {
+        "phone_hash": null,
+        "hour_bucket": null,
+        "created_at": null
+      }
+    },
+    "rate_limits": {
+      "count": 0,
+      "columns": [
+        [
+          0,
+          "action",
+          "TEXT",
+          1,
+          null,
+          1
+        ],
+        [
+          1,
+          "subject_hash",
+          "TEXT",
+          1,
+          null,
+          2
+        ],
+        [
+          2,
+          "window_started_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          3,
+          "request_count",
+          "INTEGER",
+          1,
+          "0",
+          0
+        ],
+        [
+          4,
+          "blocked_until",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          5,
+          "updated_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE rate_limits (\n    action TEXT NOT NULL,\n    subject_hash TEXT NOT NULL,\n    window_started_at TEXT NOT NULL,\n    request_count INTEGER NOT NULL DEFAULT 0 CHECK (request_count >= 0),\n    blocked_until TEXT,\n    updated_at TEXT NOT NULL,\n    PRIMARY KEY (action, subject_hash)\n)",
+      "max_text_lengths": {
+        "action": null,
+        "subject_hash": null,
+        "window_started_at": null,
+        "blocked_until": null,
+        "updated_at": null
+      }
+    },
+    "security_events": {
+      "count": 2,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "event_type",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          2,
+          "subject_hash",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          3,
+          "severity",
+          "TEXT",
+          1,
+          "'info'",
+          0
+        ],
+        [
+          4,
+          "details",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          5,
+          "ip_address",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          6,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE security_events (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    event_type TEXT NOT NULL,\n    subject_hash TEXT,\n    severity TEXT NOT NULL DEFAULT 'info' CHECK (severity IN ('info','warning','critical')),\n    details TEXT,\n    ip_address TEXT,\n    created_at TEXT NOT NULL\n)",
+      "max_text_lengths": {
+        "event_type": 11,
+        "subject_hash": 64,
+        "severity": 4,
+        "details": 16,
+        "ip_address": 9,
+        "created_at": 19
+      }
+    },
+    "schedule_overrides": {
+      "count": 0,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "override_date",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          2,
+          "is_closed",
+          "INTEGER",
+          1,
+          "0",
+          0
+        ],
+        [
+          3,
+          "shift_start",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          4,
+          "shift_end",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          5,
+          "slot_interval_minutes",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          6,
+          "note",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          7,
+          "created_by",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          8,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          9,
+          "updated_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE schedule_overrides (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    override_date TEXT NOT NULL UNIQUE,\n    is_closed INTEGER NOT NULL DEFAULT 0 CHECK (is_closed IN (0,1)),\n    shift_start TEXT,\n    shift_end TEXT,\n    slot_interval_minutes INTEGER,\n    note TEXT,\n    created_by INTEGER,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    CHECK (\n        is_closed = 1 OR (\n            shift_start IS NOT NULL AND\n            shift_end IS NOT NULL AND\n            shift_end > shift_start AND\n            slot_interval_minutes BETWEEN 5 AND 720\n        )\n    ),\n    FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE SET NULL\n)",
+      "max_text_lengths": {
+        "override_date": null,
+        "shift_start": null,
+        "shift_end": null,
+        "note": null,
+        "created_at": null,
+        "updated_at": null
+      }
+    },
+    "bale_payment_intents": {
+      "count": 0,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "public_id",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          2,
+          "status_token_hash",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          3,
+          "link_code",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          4,
+          "name",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          5,
+          "phone",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          6,
+          "service_id",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          7,
+          "appointment_date",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          8,
+          "start_time",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          9,
+          "end_time",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          10,
+          "service_name_snapshot",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          11,
+          "price_toman_snapshot",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          12,
+          "deposit_toman_snapshot",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          13,
+          "amount_rial",
+          "INTEGER",
+          1,
+          null,
+          0
+        ],
+        [
+          14,
+          "status",
+          "TEXT",
+          1,
+          "'created'",
+          0
+        ],
+        [
+          15,
+          "chat_id",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          16,
+          "bale_user_id",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          17,
+          "charge_id",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          18,
+          "appointment_id",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          19,
+          "guard_id",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          20,
+          "failure_reason",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          21,
+          "expires_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          22,
+          "linked_at",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          23,
+          "paid_at",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          24,
+          "finalized_at",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          25,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          26,
+          "updated_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE bale_payment_intents (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    public_id TEXT NOT NULL UNIQUE,\n    status_token_hash TEXT NOT NULL,\n    link_code TEXT NOT NULL UNIQUE,\n    name TEXT NOT NULL,\n    phone TEXT NOT NULL,\n    service_id INTEGER NOT NULL,\n    appointment_date TEXT NOT NULL,\n    start_time TEXT NOT NULL,\n    end_time TEXT NOT NULL,\n    service_name_snapshot TEXT NOT NULL,\n    price_toman_snapshot INTEGER NOT NULL CHECK (price_toman_snapshot >= 0),\n    deposit_toman_snapshot INTEGER NOT NULL CHECK (deposit_toman_snapshot > 0),\n    amount_rial INTEGER NOT NULL CHECK (amount_rial > 0),\n    status TEXT NOT NULL DEFAULT 'created' CHECK (status IN ('created','sending','sent','paid','finalized','expired','failed','needs_review')),\n    chat_id TEXT,\n    bale_user_id TEXT,\n    charge_id TEXT,\n    appointment_id INTEGER UNIQUE,\n    guard_id INTEGER UNIQUE,\n    failure_reason TEXT,\n    expires_at TEXT NOT NULL,\n    linked_at TEXT,\n    paid_at TEXT,\n    finalized_at TEXT,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE RESTRICT,\n    FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE SET NULL,\n    FOREIGN KEY (guard_id) REFERENCES booking_guards(id) ON DELETE SET NULL,\n    CHECK (start_time < end_time)\n)",
+      "max_text_lengths": {
+        "public_id": null,
+        "status_token_hash": null,
+        "link_code": null,
+        "name": null,
+        "phone": null,
+        "appointment_date": null,
+        "start_time": null,
+        "end_time": null,
+        "service_name_snapshot": null,
+        "status": null,
+        "chat_id": null,
+        "bale_user_id": null,
+        "charge_id": null,
+        "failure_reason": null,
+        "expires_at": null,
+        "linked_at": null,
+        "paid_at": null,
+        "finalized_at": null,
+        "created_at": null,
+        "updated_at": null
+      }
+    },
+    "sms_logs": {
+      "count": 0,
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "appointment_id",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          2,
+          "customer_id",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          3,
+          "purpose",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          4,
+          "idempotency_key",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          5,
+          "provider",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          6,
+          "recipient",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          7,
+          "message",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          8,
+          "provider_message_id",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          9,
+          "status",
+          "TEXT",
+          1,
+          "'queued'",
+          0
+        ],
+        [
+          10,
+          "attempt_count",
+          "INTEGER",
+          1,
+          "0",
+          0
+        ],
+        [
+          11,
+          "max_attempts",
+          "INTEGER",
+          1,
+          "3",
+          0
+        ],
+        [
+          12,
+          "next_retry_at",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          13,
+          "last_attempt_at",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          14,
+          "error_code",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          15,
+          "error_message",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          16,
+          "created_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          17,
+          "updated_at",
+          "TEXT",
+          1,
+          null,
+          0
+        ]
+      ],
+      "schema": "CREATE TABLE sms_logs (\n                        id INTEGER PRIMARY KEY AUTOINCREMENT,\n                        appointment_id INTEGER,\n                        customer_id INTEGER,\n                        purpose TEXT NOT NULL CHECK (purpose IN ('admin_new_booking','customer_confirmation','customer_cancelled','customer_rescheduled','admin_reminder','manual')),\n                        idempotency_key TEXT NOT NULL UNIQUE,\n                        provider TEXT,\n                        recipient TEXT NOT NULL,\n                        message TEXT NOT NULL,\n                        provider_message_id TEXT,\n                        status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('disabled','queued','sending','sent','failed')),\n                        attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),\n                        max_attempts INTEGER NOT NULL DEFAULT 3 CHECK (max_attempts BETWEEN 1 AND 10),\n                        next_retry_at TEXT,\n                        last_attempt_at TEXT,\n                        error_code TEXT,\n                        error_message TEXT,\n                        created_at TEXT NOT NULL,\n                        updated_at TEXT NOT NULL,\n                        FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE SET NULL,\n                        FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL\n                    )",
+      "max_text_lengths": {
+        "purpose": null,
+        "idempotency_key": null,
+        "provider": null,
+        "recipient": null,
+        "message": null,
+        "provider_message_id": null,
+        "status": null,
+        "next_retry_at": null,
+        "last_attempt_at": null,
+        "error_code": null,
+        "error_message": null,
+        "created_at": null,
+        "updated_at": null
+      }
+    }
+  }
+}

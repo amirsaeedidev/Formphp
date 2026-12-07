@@ -1,0 +1,10 @@
+(()=>{'use strict';const f=document.getElementById('databaseSettingsForm');if(!f)return;const result=document.getElementById('databaseSettingsResult'),apply=document.getElementById('applyDatabaseSettings');let token='',busy=false;
+window.addEventListener('pagehide',()=>{f.elements.DB_USER.value='';f.elements.DB_PASS.value='';f.elements.owner_password.value='';});
+const reset=()=>{token='';apply.disabled=true;};
+f.addEventListener('input',e=>{if(e.target.name!=='confirm_change')reset();});
+f.addEventListener('submit',async e=>{e.preventDefault();if(busy||!f.reportValidity())return;const action=e.submitter?.value||'test';if(action==='apply'&&(!token||!f.elements.confirm_change.checked)){result.textContent='ابتدا تست معتبر و تأیید تغییر را انجام دهید.';return;}if(action==='apply'&&!confirm('پس از تطابق کامل داده‌ها و تهیه پشتیبان، اتصال تغییر و نشست‌ها بسته می‌شوند. ادامه می‌دهید؟'))return;
+const data=Object.fromEntries(new FormData(f));data.action=action;data.confirm_change=f.elements.confirm_change.checked;data.test_token=token;busy=true;f.querySelectorAll('button').forEach(b=>b.disabled=true);result.textContent='در حال بررسی امن…';
+try{const r=await fetch(f.dataset.endpoint,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},body:JSON.stringify(data)});const j=await r.json();result.textContent=j.message||'پاسخ نامعتبر دریافت شد.';if(!r.ok||!j.success){reset();return;}if(action==='test'){token=j.ready?j.test_token:'';}else{reset();f.elements.DB_USER.value='';f.elements.DB_PASS.value='';f.elements.owner_password.value='';window.location.assign(j.login_url);}}
+catch{reset();result.textContent=action==='apply'?'پاسخ ذخیره دریافت نشد؛ درخواست را کورکورانه تکرار نکنید. صفحه را تازه و اتصال و فایل پشتیبان را بررسی کنید.':'پاسخ تست دریافت نشد؛ مشخصات فعلی تغییر نکرده است.';}
+finally{busy=false;f.querySelector('button[value=test]').disabled=false;apply.disabled=!token;}
+});})();

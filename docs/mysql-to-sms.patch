@@ -1,0 +1,1141 @@
+--- a/admin/api/action.php
++++ b/admin/api/action.php
+@@ -51,7 +51,7 @@
+   $sms=null;if($result['confirmed']){try{$sms=SmsService::notifyCustomerConfirmed($result['appointment_id']);}catch(Throwable){$sms=['status'=>'failed'];}}$message=$status==='approved'?($result['confirmed']?'پرداخت تأیید و نوبت مشتری ثبت نهایی شد.':'پرداخت تأیید شد.'):'پرداخت رد شد و وضعیت نوبت هماهنگ شد.';Helpers::json(['success'=>true,'message'=>$message,'sms'=>$sms]);
+  }
+ 
+- if($action==='sms_retry'){Auth::requirePermission('sms.manage',true);$id=filter_var($data['sms_log_id']??null,FILTER_VALIDATE_INT);if(!$id)throw new RuntimeException('شناسه لاگ پیامک معتبر نیست.');$result=SmsService::retry((int)$id);Audit::log('retry','sms_log',(int)$id,null,['status'=>$result['status']]);Helpers::json(['success'=>true,'message'=>$result['status']==='sent'?'پیامک با موفقیت ارسال شد.':'تلاش ارسال انجام شد اما سرویس‌دهنده پاسخ موفق نداد.','status'=>$result['status']]);}
++ if($action==='sms_retry'){Auth::requirePermission('sms.manage',true);$id=filter_var($data['sms_log_id']??null,FILTER_VALIDATE_INT);if(!$id)throw new RuntimeException('شناسه لاگ پیامک معتبر نیست.');$result=SmsService::retry((int)$id,($data['confirm_uncertain']??false)===true);Audit::log('retry','sms_log',(int)$id,null,['status'=>$result['status'],'uncertain_retry_acknowledged'=>($data['confirm_uncertain']??false)===true]);Helpers::json(['success'=>true,'message'=>$result['status']==='sent'?'پیامک با موفقیت ارسال شد.':'تلاش ارسال انجام شد اما سرویس‌دهنده پاسخ موفق نداد.','status'=>$result['status']]);}
+ 
+  throw new RuntimeException('عملیات درخواست‌شده شناخته‌شده نیست.');
+ }catch(Throwable$e){$known=($e instanceof RuntimeException && !($e instanceof \PDOException));if(!$known)Security::event('admin_action_error','critical',(string)Auth::id(),['action'=>$action,'type'=>$e::class]);Helpers::json(['success'=>false,'message'=>$known?$e->getMessage():'عملیات به‌علت خطای داخلی انجام نشد.'],$known?422:500);}
+--- a/admin/api/settings.php
++++ b/admin/api/settings.php
+@@ -13,7 +13,19 @@
+  if($type==='bale_pay'){$enabled=!empty($v['bale_pay_enabled']);$username=ltrim(trim((string)($v['bale_bot_username']??'')),'@');$botToken=trim((string)($v['bale_bot_token']??''));$providerToken=trim((string)($v['bale_provider_token']??''));$deadline=(int)($v['bale_payment_deadline_minutes']??30);$siteUrl=rtrim(trim((string)($v['bale_site_url']??'')),'/');if($username!==''&&!preg_match('/^[A-Za-z0-9_]{5,64}$/',$username))throw new RuntimeException('نام کاربری ربات بله معتبر نیست.');if($deadline<5||$deadline>1440)throw new RuntimeException('مهلت پرداخت باید بین ۵ تا ۱۴۴۰ دقیقه باشد.');if($siteUrl!==''&&(!filter_var($siteUrl,FILTER_VALIDATE_URL)||strtolower((string)parse_url($siteUrl,PHP_URL_SCHEME))!=='https'||parse_url($siteUrl,PHP_URL_USER)!==null||parse_url($siteUrl,PHP_URL_QUERY)!==null||parse_url($siteUrl,PHP_URL_FRAGMENT)!==null))throw new RuntimeException('نشانی عمومی سایت باید یک URL امن HTTPS و بدون query یا fragment باشد.');$effectiveBot=$botToken!==''?$botToken:trim((string)Settings::get('bale_bot_token',''));$effectiveProvider=$providerToken!==''?$providerToken:trim((string)Settings::get('bale_provider_token',''));if($enabled&&($username===''||$effectiveBot===''||$effectiveProvider===''||$siteUrl===''))throw new RuntimeException('برای فعال‌سازی بله‌پی، نام کاربری ربات، هر دو توکن و نشانی عمومی سایت را کامل کنید.');$secret=BalePayService::webhookSecret();if($secret==='')$secret=bin2hex(random_bytes(32));$updates=['bale_pay_enabled'=>['value'=>$enabled,'type'=>'boolean'],'bale_bot_username'=>$username,'bale_payment_deadline_minutes'=>['value'=>$deadline,'type'=>'integer'],'bale_site_url'=>$siteUrl,'bale_webhook_secret'=>['value'=>$secret,'type'=>'secret']];if($botToken!=='')$updates['bale_bot_token']=['value'=>$botToken,'type'=>'secret'];if($providerToken!=='')$updates['bale_provider_token']=['value'=>$providerToken,'type'=>'secret'];Settings::setMany($updates,Auth::id());Audit::log('update','bale_pay_settings',null,null,['enabled'=>$enabled,'bot_username'=>$username,'bot_token_changed'=>$botToken!=='','provider_token_changed'=>$providerToken!=='','deadline_minutes'=>$deadline,'site_url_configured'=>$siteUrl!=='']);Helpers::json(['success'=>true,'message'=>'تنظیمات امن بله‌پی ذخیره شد.','reload'=>true]);}
+  if($type==='bale_webhook'){if(!BalePayService::isConfigured())throw new RuntimeException('ابتدا تنظیمات کامل بله‌پی را ذخیره و آن را فعال کنید.');$url=BalePayService::webhookUrl();if($url==='')throw new RuntimeException('نشانی عمومی HTTPS یا راز وبهوک کامل نیست.');$api=new BaleApi();$api->getMe();$api->setWebhook($url);$info=$api->getWebhookInfo();$registered=is_array($info)&&hash_equals($url,(string)($info['url']??''));if(!$registered)throw new RuntimeException('بله ثبت وبهوک را تأیید نکرد؛ دوباره تلاش کنید.');Audit::log('update','bale_pay_settings',null,null,['webhook_registered'=>true]);Helpers::json(['success'=>true,'message'=>'ارتباط ربات و وبهوک بله با موفقیت ثبت و تأیید شد.']);}
+  if($type==='hours'){$hours=is_array($v['hours']??null)?$v['hours']:[];$interval=(int)($v['slot_interval_minutes']??20);$advance=(int)($v['advance_booking_days']??60);if($interval<5||$interval>120)throw new RuntimeException('فاصله ساعت‌ها باید بین ۵ تا ۱۲۰ دقیقه باشد.');if($advance<2||$advance>365)throw new RuntimeException('افق تقویم مدیریتی باید بین ۲ تا ۳۶۵ روز باشد.');Database::transaction(function(PDO$pdo)use($hours,$interval,$advance):void{$pdo->exec('DELETE FROM business_hours');$stmt=$pdo->prepare('INSERT INTO business_hours(day_of_week,shift_start,shift_end,slot_interval_minutes,active,created_at,updated_at)VALUES(:day,:start,:end,:interval,1,:now,:now)');$saved=0;foreach(range(0,6)as$day){$row=$hours[(string)$day]??$hours[$day]??[];if(empty($row['active']))continue;$start=(string)($row['start']??'');$end=(string)($row['end']??'');if(!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/',$start)||!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/',$end)||$start>=$end)throw new RuntimeException('ساعت کاری یکی از روزها معتبر نیست.');$stmt->execute(['day'=>$day,'start'=>$start,'end'=>$end,'interval'=>$interval,'now'=>date('Y-m-d H:i:s')]);$saved++;}if($saved===0)throw new RuntimeException('حداقل یک روز کاری باید فعال باشد.');Settings::setMany(['slot_interval_minutes'=>['value'=>$interval,'type'=>'integer'],'advance_booking_days'=>['value'=>$advance,'type'=>'integer']],Auth::id());Audit::log('update','business_hours',null,null,['active_days'=>$saved,'interval'=>$interval,'management_horizon_days'=>$advance]);},true);Helpers::json(['success'=>true,'message'=>'زمان‌بندی رزرو ذخیره شد.']);}
+- if($type==='sms'){$enabled=!empty($v['sms_enabled']);$adminEnabled=!empty($v['sms_admin_notifications_enabled']);$customerEnabled=!empty($v['sms_customer_confirmations_enabled']);$cancelEnabled=!empty($v['sms_customer_cancellations_enabled']);$rescheduleEnabled=!empty($v['sms_customer_reschedules_enabled']);$reminderEnabled=!empty($v['sms_admin_reminder_enabled']);$reminderMinutes=(int)($v['sms_admin_reminder_minutes']??30);if($reminderMinutes<1||$reminderMinutes>1440)throw new RuntimeException('زمان یادآوری مدیر باید بین ۱ تا ۱۴۴۰ دقیقه باشد.');$recipientRaw=trim((string)($v['sms_admin_recipient']??''));$adminRecipient=$recipientRaw===''?'':Helpers::normalizePhone($recipientRaw);if($recipientRaw!==''&&!$adminRecipient)throw new RuntimeException('شماره دریافت‌کننده پیامک مدیریت معتبر نیست.');$recipient2Raw=trim((string)($v['sms_admin_recipient_2']??''));$adminRecipient2=$recipient2Raw===''?'':Helpers::normalizePhone($recipient2Raw);if($recipient2Raw!==''&&!$adminRecipient2)throw new RuntimeException('شماره دوم دریافت‌کننده پیامک معتبر نیست.');$recipient3Raw=trim((string)($v['sms_admin_recipient_3']??''));$adminRecipient3=$recipient3Raw===''?'':Helpers::normalizePhone($recipient3Raw);if($recipient3Raw!==''&&!$adminRecipient3)throw new RuntimeException('شماره سوم دریافت‌کننده پیامک معتبر نیست.');$provider=(string)($v['sms_provider']??'');$allowed=['','kavenegar','melipayamak','ippanel','generic_json'];if(!in_array($provider,$allowed,true))throw new RuntimeException('سرویس‌دهنده انتخاب‌شده معتبر نیست.');$endpoint=trim((string)($v['sms_endpoint']??''));if($endpoint!==''&&(!filter_var($endpoint,FILTER_VALIDATE_URL)||strtolower((string)parse_url($endpoint,PHP_URL_SCHEME))!=='https'))throw new RuntimeException('نشانی سرویس پیامک باید امن و معتبر باشد.');$username=trim((string)($v['sms_username']??''));$sender=trim((string)($v['sms_sender']??''));$key=trim((string)($v['sms_api_key']??''));$password=trim((string)($v['sms_password']??''));$currentKey=trim((string)Settings::get('sms_api_key',''));$currentPassword=trim((string)Settings::get('sms_password',''));$timeout=(int)($v['sms_timeout_seconds']??12);$attempts=(int)($v['sms_max_attempts']??3);if($timeout<3||$timeout>30||$attempts<1||$attempts>10)throw new RuntimeException('مهلت پاسخ یا تعداد تلاش مجدد معتبر نیست.');$customerTemplate=trim((string)($v['sms_customer_template']??''));$adminTemplate=trim((string)($v['sms_admin_template']??''));foreach(['[نام مشتری]','[تاریخ]','[ساعت]']as$token)if(!str_contains($customerTemplate,$token))throw new RuntimeException('متن مشتری باید شامل '.$token.' باشد.');foreach(['[نام ادمین]','[تاریخ]']as$token)if(!str_contains($adminTemplate,$token))throw new RuntimeException('متن مدیر باید شامل '.$token.' باشد.');$cancelTemplate=trim((string)($v['sms_customer_cancelled_template']??SmsService::CANCELLED_TEMPLATE));$rescheduleTemplate=trim((string)($v['sms_customer_rescheduled_template']??SmsService::RESCHEDULED_TEMPLATE));$reminderTemplate=trim((string)($v['sms_admin_reminder_template']??SmsService::ADMIN_REMINDER_TEMPLATE));foreach(['[نام مشتری]','[کد پیگیری]','[علت]']as$token)if(!str_contains($cancelTemplate,$token))throw new RuntimeException('متن لغو مشتری باید شامل '.$token.' باشد.');foreach(['[نام مشتری]','[تاریخ]','[ساعت]']as$token)if(!str_contains($rescheduleTemplate,$token))throw new RuntimeException('متن تغییر زمان باید شامل '.$token.' باشد.');foreach(['[نام ادمین]','[نام مشتری]','[تاریخ]','[ساعت]']as$token)if(!str_contains($reminderTemplate,$token))throw new RuntimeException('متن یادآوری مدیر باید شامل '.$token.' باشد.');$extraRaw=trim((string)($v['sms_extra_params']??''));$extra=$extraRaw===''?[]:json_decode($extraRaw,true);if(!is_array($extra)||($extra!==[]&&array_is_list($extra)))throw new RuntimeException('پارامترهای اضافی باید یک ساختار داده معتبر باشد.');if($enabled){if($provider==='')throw new RuntimeException('سرویس‌دهنده پیامک را انتخاب کنید.');if(($adminEnabled||$reminderEnabled)&&$adminRecipient==='')throw new RuntimeException('برای اعلان مدیر و یادآوری، شماره دریافت‌کننده پیامک مدیریت را وارد کنید.');$effectiveKey=$key?:$currentKey;$effectivePassword=$password?:$currentPassword;if(in_array($provider,['kavenegar','ippanel'],true)&&$effectiveKey==='')throw new RuntimeException('کلید دسترسی این سرویس‌دهنده تنظیم نشده است.');if($provider==='melipayamak'&&($username===''||$effectivePassword===''))throw new RuntimeException('نام کاربری و رمز ملی‌پیامک را تکمیل کنید.');if(in_array($provider,['ippanel','generic_json'],true)&&$endpoint==='')throw new RuntimeException('نشانی این سرویس‌دهنده را وارد کنید.');}$updates=['sms_enabled'=>['value'=>$enabled,'type'=>'boolean'],'sms_admin_recipient'=>$adminRecipient,'sms_admin_recipient_2'=>$adminRecipient2,'sms_admin_recipient_3'=>$adminRecipient3,'sms_admin_notifications_enabled'=>['value'=>$adminEnabled,'type'=>'boolean'],'sms_customer_confirmations_enabled'=>['value'=>$customerEnabled,'type'=>'boolean'],'sms_customer_cancellations_enabled'=>['value'=>$cancelEnabled,'type'=>'boolean'],'sms_customer_reschedules_enabled'=>['value'=>$rescheduleEnabled,'type'=>'boolean'],'sms_admin_reminder_enabled'=>['value'=>$reminderEnabled,'type'=>'boolean'],'sms_admin_reminder_minutes'=>['value'=>$reminderMinutes,'type'=>'integer'],'sms_provider'=>$provider,'sms_endpoint'=>$endpoint,'sms_username'=>$username,'sms_sender'=>$sender,'sms_timeout_seconds'=>['value'=>$timeout,'type'=>'integer'],'sms_max_attempts'=>['value'=>$attempts,'type'=>'integer'],'sms_extra_params'=>['value'=>$extra,'type'=>'json'],'sms_customer_template'=>$customerTemplate,'sms_admin_template'=>$adminTemplate,'sms_customer_cancelled_template'=>$cancelTemplate,'sms_customer_rescheduled_template'=>$rescheduleTemplate,'sms_admin_reminder_template'=>$reminderTemplate];if($key!=='')$updates['sms_api_key']=['value'=>$key,'type'=>'secret'];if($password!=='')$updates['sms_password']=['value'=>$password,'type'=>'secret'];Settings::setMany($updates,Auth::id());Audit::log('update','sms_settings',null,null,['enabled'=>$enabled,'admin_notifications'=>$adminEnabled,'admin_recipient_configured'=>$adminRecipient!=='','customer_confirmations'=>$customerEnabled,'customer_cancellations'=>$cancelEnabled,'customer_reschedules'=>$rescheduleEnabled,'admin_reminder'=>$reminderEnabled,'admin_reminder_minutes'=>$reminderMinutes,'provider'=>$provider,'sender_configured'=>$sender!=='','credentials_changed'=>$key!==''||$password!=='']);Helpers::json(['success'=>true,'message'=>'تنظیمات پیامک بدون افشای اطلاعات دسترسی ذخیره شد.']);}
++ if($type==='sms_patterns'){
++  if(Settings::get('sms_provider','')!=='melipayamak')throw new RuntimeException('ابتدا ملی‌پیامک را در تنظیمات سرویس‌دهنده ذخیره کنید.');
++  $extra=Settings::get('sms_extra_params',[]);if(!is_array($extra))$extra=[];
++  $mode=(string)($v['sms_mode']??'normal');$transport=(string)($v['sms_pattern_transport']??'rest');
++  $extra['mode']=$mode;$extra['pattern_transport']=$transport;
++  foreach(\App\Sms\PatternConfig::TYPES as $spec)$extra[$spec['key']]=\App\Sms\PatternConfig::bodyId($v[$spec['key']]??$extra[$spec['key']]??0,true);
++  $candidate=Settings::all();$candidate['sms_extra_params']=$extra;$candidate['sms_mode']=$mode;
++  \App\Sms\PatternConfig::options($candidate);\App\Sms\PatternConfig::validateEnabled($candidate);
++  Settings::setMany(['sms_mode'=>$mode,'sms_extra_params'=>['value'=>$extra,'type'=>'json']],Auth::id());
++  Audit::log('update','sms_patterns',null,null,['mode'=>$mode,'transport'=>$transport]);
++  Helpers::json(['success'=>true,'message'=>'تنظیمات پترن ذخیره شد؛ پیام‌های قبلاً صف‌شده با تنظیمات زمان ثبت خود ادامه می‌یابند.','reload'=>true]);
++ }
++ if($type==='sms'){$enabled=!empty($v['sms_enabled']);$adminEnabled=!empty($v['sms_admin_notifications_enabled']);$customerEnabled=!empty($v['sms_customer_confirmations_enabled']);$cancelEnabled=!empty($v['sms_customer_cancellations_enabled']);$rescheduleEnabled=!empty($v['sms_customer_reschedules_enabled']);$reminderEnabled=!empty($v['sms_admin_reminder_enabled']);$reminderMinutes=(int)($v['sms_admin_reminder_minutes']??30);if($reminderMinutes<1||$reminderMinutes>1440)throw new RuntimeException('زمان یادآوری مدیر باید بین ۱ تا ۱۴۴۰ دقیقه باشد.');$recipientRaw=trim((string)($v['sms_admin_recipient']??''));$adminRecipient=$recipientRaw===''?'':Helpers::normalizePhone($recipientRaw);if($recipientRaw!==''&&!$adminRecipient)throw new RuntimeException('شماره دریافت‌کننده پیامک مدیریت معتبر نیست.');$recipient2Raw=trim((string)($v['sms_admin_recipient_2']??''));$adminRecipient2=$recipient2Raw===''?'':Helpers::normalizePhone($recipient2Raw);if($recipient2Raw!==''&&!$adminRecipient2)throw new RuntimeException('شماره دوم دریافت‌کننده پیامک معتبر نیست.');$recipient3Raw=trim((string)($v['sms_admin_recipient_3']??''));$adminRecipient3=$recipient3Raw===''?'':Helpers::normalizePhone($recipient3Raw);if($recipient3Raw!==''&&!$adminRecipient3)throw new RuntimeException('شماره سوم دریافت‌کننده پیامک معتبر نیست.');$provider=(string)($v['sms_provider']??'');$allowed=['','kavenegar','melipayamak','ippanel','generic_json'];if(!in_array($provider,$allowed,true))throw new RuntimeException('سرویس‌دهنده انتخاب‌شده معتبر نیست.');$endpoint=trim((string)($v['sms_endpoint']??''));$storedEndpoint=(string)Settings::get('sms_endpoint','');if($endpoint===''&&\App\Sms\Credentials::redact($storedEndpoint,['endpoint'=>$storedEndpoint,'username'=>Settings::get('sms_username',''),'api_key'=>Settings::get('sms_api_key',''),'password'=>Settings::get('sms_password',''),'extra'=>Settings::get('sms_extra_params',[])])!==$storedEndpoint)$endpoint=$storedEndpoint;if($endpoint!==''&&(!filter_var($endpoint,FILTER_VALIDATE_URL)||strtolower((string)parse_url($endpoint,PHP_URL_SCHEME))!=='https'))throw new RuntimeException('نشانی سرویس پیامک باید امن و معتبر باشد.');$username=trim((string)($v['sms_username']??''))?:trim((string)Settings::get('sms_username',''));$sender=trim((string)($v['sms_sender']??''));$key=trim((string)($v['sms_api_key']??''));$password=trim((string)($v['sms_password']??''));$currentKey=trim((string)Settings::get('sms_api_key',''));$currentPassword=trim((string)Settings::get('sms_password',''));$timeout=(int)($v['sms_timeout_seconds']??12);$attempts=(int)($v['sms_max_attempts']??3);if($timeout<3||$timeout>30||$attempts<1||$attempts>10)throw new RuntimeException('مهلت پاسخ یا تعداد تلاش مجدد معتبر نیست.');$customerTemplate=trim((string)($v['sms_customer_template']??''));$adminTemplate=trim((string)($v['sms_admin_template']??''));foreach(['[نام مشتری]','[تاریخ]','[ساعت]']as$token)if(!str_contains($customerTemplate,$token))throw new RuntimeException('متن مشتری باید شامل '.$token.' باشد.');foreach(['[نام ادمین]','[تاریخ]']as$token)if(!str_contains($adminTemplate,$token))throw new RuntimeException('متن مدیر باید شامل '.$token.' باشد.');$cancelTemplate=trim((string)($v['sms_customer_cancelled_template']??SmsService::CANCELLED_TEMPLATE));if(str_contains($cancelTemplate,'[علت]'))throw new RuntimeException('ارسال علت لغو به مشتری مجاز نیست؛ [علت] را از الگو حذف کنید.');$rescheduleTemplate=trim((string)($v['sms_customer_rescheduled_template']??SmsService::RESCHEDULED_TEMPLATE));$reminderTemplate=trim((string)($v['sms_admin_reminder_template']??SmsService::ADMIN_REMINDER_TEMPLATE));foreach(['[نام مشتری]','[کد پیگیری]']as$token)if(!str_contains($cancelTemplate,$token))throw new RuntimeException('متن لغو مشتری باید شامل '.$token.' باشد.');foreach(['[نام مشتری]','[تاریخ]','[ساعت]']as$token)if(!str_contains($rescheduleTemplate,$token))throw new RuntimeException('متن تغییر زمان باید شامل '.$token.' باشد.');foreach(['[نام ادمین]','[نام مشتری]','[تاریخ]','[ساعت]']as$token)if(!str_contains($reminderTemplate,$token))throw new RuntimeException('متن یادآوری مدیر باید شامل '.$token.' باشد.');$extraRaw=trim((string)($v['sms_extra_params']??''));$extra=$extraRaw===''?[]:json_decode($extraRaw,true);if(!is_array($extra)||($extra!==[]&&array_is_list($extra)))throw new RuntimeException('پارامترهای اضافی باید یک ساختار داده معتبر باشد.');$storedExtra=Settings::get('sms_extra_params',[]);$extra=\App\Sms\Credentials::restoreRedactions($extra,is_array($storedExtra)?$storedExtra:[]);if($provider==='melipayamak'){if($endpoint!==''&&$endpoint!==\App\Sms\MelipayamakProvider::NORMAL_ENDPOINT)throw new RuntimeException('نشانی ملی‌پیامک باید نشانی رسمی SendSMS باشد یا خالی بماند.');\App\Sms\PatternConfig::options(['sms_extra_params'=>$extra]);}if($enabled){if($provider==='')throw new RuntimeException('سرویس‌دهنده پیامک را انتخاب کنید.');if(($adminEnabled||$reminderEnabled)&&$adminRecipient==='')throw new RuntimeException('برای اعلان مدیر و یادآوری، شماره دریافت‌کننده پیامک مدیریت را وارد کنید.');$effectiveKey=$key?:$currentKey;$effectivePassword=$password?:$currentPassword;if(in_array($provider,['kavenegar','ippanel'],true)&&$effectiveKey==='')throw new RuntimeException('کلید دسترسی این سرویس‌دهنده تنظیم نشده است.');if($provider==='melipayamak'&&($username===''||($effectiveKey===''&&!(($extra['legacy_password_is_api_key']??false)===true&&$effectivePassword!==''))))throw new RuntimeException('نام کاربری و APIKey ملی‌پیامک را تکمیل کنید؛ کلید در پارامتر password وب‌سرویس ارسال می‌شود.');if(in_array($provider,['ippanel','generic_json'],true)&&$endpoint==='')throw new RuntimeException('نشانی این سرویس‌دهنده را وارد کنید.');}$updates=['sms_enabled'=>['value'=>$enabled,'type'=>'boolean'],'sms_admin_recipient'=>$adminRecipient,'sms_admin_recipient_2'=>$adminRecipient2,'sms_admin_recipient_3'=>$adminRecipient3,'sms_admin_notifications_enabled'=>['value'=>$adminEnabled,'type'=>'boolean'],'sms_customer_confirmations_enabled'=>['value'=>$customerEnabled,'type'=>'boolean'],'sms_customer_cancellations_enabled'=>['value'=>$cancelEnabled,'type'=>'boolean'],'sms_customer_reschedules_enabled'=>['value'=>$rescheduleEnabled,'type'=>'boolean'],'sms_admin_reminder_enabled'=>['value'=>$reminderEnabled,'type'=>'boolean'],'sms_admin_reminder_minutes'=>['value'=>$reminderMinutes,'type'=>'integer'],'sms_provider'=>$provider,'sms_endpoint'=>$endpoint,'sms_username'=>['value'=>$username,'type'=>'secret'],'sms_sender'=>$sender,'sms_timeout_seconds'=>['value'=>$timeout,'type'=>'integer'],'sms_max_attempts'=>['value'=>$attempts,'type'=>'integer'],'sms_extra_params'=>['value'=>$extra,'type'=>'json'],'sms_customer_template'=>$customerTemplate,'sms_admin_template'=>$adminTemplate,'sms_customer_cancelled_template'=>$cancelTemplate,'sms_customer_rescheduled_template'=>$rescheduleTemplate,'sms_admin_reminder_template'=>$reminderTemplate];if($key!=='')$updates['sms_api_key']=['value'=>$key,'type'=>'secret'];if($password!=='')$updates['sms_password']=['value'=>$password,'type'=>'secret'];$updates['sms_mode']=$provider==='melipayamak'?(string)($extra['mode']??'normal'):'normal';$candidate=Settings::all();foreach($updates as$k=>$value)$candidate[$k]=is_array($value)&&array_key_exists('value',$value)?$value['value']:$value;\App\Sms\PatternConfig::validateEnabled($candidate);Settings::setMany($updates,Auth::id());Audit::log('update','sms_settings',null,null,['enabled'=>$enabled,'admin_notifications'=>$adminEnabled,'admin_recipient_configured'=>$adminRecipient!=='','customer_confirmations'=>$customerEnabled,'customer_cancellations'=>$cancelEnabled,'customer_reschedules'=>$rescheduleEnabled,'admin_reminder'=>$reminderEnabled,'admin_reminder_minutes'=>$reminderMinutes,'provider'=>$provider,'sender_configured'=>$sender!=='','credentials_changed'=>$key!==''||$password!==''||trim((string)($v['sms_username']??''))!=='']);Helpers::json(['success'=>true,'message'=>'تنظیمات پیامک بدون افشای اطلاعات دسترسی ذخیره شد.']);}
+  if($type==='security'){if(Auth::role()!=='owner')Helpers::json(['success'=>false,'message'=>'فقط مالک سامانه می‌تواند لایه‌های امنیتی اختیاری را تغییر دهد.'],403);$updates=[];foreach(['rate_limits','antibot','strict_headers','session_binding','session_timeout','forced_password_change','strong_password_policy']as$key)$updates['security_'.$key.'_enabled']=['value'=>!empty($v['security_'.$key.'_enabled']),'type'=>'boolean'];Settings::setMany($updates,Auth::id());Audit::log('update','security_settings',null,null,array_map(static fn($item)=>(bool)$item['value'],$updates));Helpers::json(['success'=>true,'message'=>'تنظیمات امنیتی اختیاری ذخیره شد؛ تغییر سربرگ‌ها از درخواست بعدی اعمال می‌شود.']);}
+  if($type==='password'){RateLimiter::enforce('admin_password_change','admin:'.Auth::id(),6,900,900);$current=(string)($v['current_password']??'');$new=(string)($v['new_password']??'');$confirm=(string)($v['new_password_confirmation']??'');$strong=SecurityOptions::enabled('strong_password_policy');if(($strong&&(strlen($new)<12||!preg_match('/[A-Za-z]/',$new)||!preg_match('/\d/',$new)))||(!$strong&&strlen($new)<6))throw new RuntimeException($strong?'رمز جدید باید حداقل ۱۲ نویسه و شامل حرف و عدد باشد.':'رمز جدید باید حداقل ۶ نویسه باشد.');if($new!==$confirm)throw new RuntimeException('تکرار رمز جدید یکسان نیست.');$stmt=Database::connection()->prepare('SELECT password_hash FROM admins WHERE id=:id');$stmt->execute(['id'=>Auth::id()]);if(!password_verify($current,(string)$stmt->fetchColumn()))throw new RuntimeException('رمز فعلی درست نیست.');Database::connection()->prepare('UPDATE admins SET password_hash=:hash,must_change_password=0,updated_at=:now WHERE id=:id')->execute(['hash'=>password_hash($new,PASSWORD_DEFAULT),'now'=>date('Y-m-d H:i:s'),'id'=>Auth::id()]);Audit::log('password_change','admin',Auth::id());Helpers::json(['success'=>true,'message'=>'رمز عبور تغییر کرد.']);}
+  if($type==='backup'){RateLimiter::enforce('admin_backup','admin:'.Auth::id(),6,3600,3600);if(Auth::role()!=='owner')Helpers::json(['success'=>false,'message'=>'فقط مالک سامانه می‌تواند نسخه پشتیبان بسازد.'],403);$path=BackupService::create(Database::connection(),'manual');Audit::log('backup','database',null,null,['file'=>basename($path)]);Helpers::json(['success'=>true,'message'=>'نسخه پشتیبان امن در پوشه BACKUP ساخته و یکپارچگی آن تأیید شد.','reload'=>true,'file'=>basename($path)]);}
+--- /dev/null
++++ b/admin/api/sms-test.php
+@@ -0,0 +1,19 @@
++<?php
++declare(strict_types=1);
++require dirname(__DIR__,2).'/app/bootstrap.php';
++use App\Auth;use App\Helpers;use App\RateLimiter;use App\RateLimitException;use App\SmsService;use App\Audit;
++Auth::requirePermission('settings.manage',true);Auth::requirePermission('sms.manage',true);
++if(($_SERVER['REQUEST_METHOD']??'')!=='POST')Helpers::json(['success'=>false,'message'=>'فقط POST مجاز است.'],405);
++if(!Helpers::verifyCsrf($_SERVER['HTTP_X_CSRF_TOKEN']??null))Helpers::json(['success'=>false,'message'=>'اعتبار امنیتی فرم صحیح نیست.'],419);
++try{
++    $v=Helpers::requestData();if(($v['confirm_send']??false)!==true)throw new RuntimeException('ارسال واقعی و مصرف اعتبار را تأیید کنید.');
++    RateLimiter::enforce('sms_test','admin:'.Auth::id(),5,300,300,true);
++    RateLimiter::enforce('sms_test_hour','admin:'.Auth::id(),10,3600,3600,true);
++    $count=$v['expected_count']??null;
++    if($count!==null&&$count!==''){if(filter_var($count,FILTER_VALIDATE_INT)===false||(int)$count<1||(int)$count>20)throw new RuntimeException('تعداد متغیر باید بین ۱ تا ۲۰ باشد.');$count=(int)$count;}else $count=null;
++    $result=SmsService::sendTest((string)($v['recipient']??''),(string)($v['mode']??'normal'),$v['body_id']??0,(string)($v['text']??''),(string)($v['nonce']??''),(string)($v['transport']??'rest'),$count);
++    Audit::log('test_send','sms_log',(int)$result['log_id'],null,['status'=>$result['status'],'mode'=>(string)($v['mode']??'normal')]);
++    $ok=$result['status']==='sent';
++    Helpers::json(['success'=>$ok,'message'=>$ok?'درخواست تست توسط سرویس‌دهنده پذیرفته شد؛ تحویل نهایی را در پنل پیامک بررسی کنید.':($result['message']??'تست ارسال موفق نبود؛ لاگ پیامک را بررسی کنید.'),'status'=>$result['status'],'error_code'=>$result['error_code']??null,'uncertain'=>$result['uncertain']??false,'log_id'=>$result['log_id'],'duplicate'=>$result['duplicate']??false],$ok?200:422);
++}catch(RateLimitException $e){header('Retry-After: '.$e->retryAfter);Helpers::json(['success'=>false,'message'=>$e->getMessage()],429);}
++catch(Throwable $e){Helpers::json(['success'=>false,'message'=>App\ErrorHandler::publicMessage($e)],422);}
+--- a/admin/appointments.php
++++ b/admin/appointments.php
+@@ -1,10 +1,10 @@
+ <?php
+ declare(strict_types=1);require dirname(__DIR__).'/app/bootstrap.php';
+-use App\Auth;use App\Database;use App\Helpers;use App\Jalali;
++use App\SmsService;use App\Auth;use App\Database;use App\Helpers;use App\Jalali;
+ Auth::requirePermission('appointments.manage');$pdo=Database::connection();$activePage='appointments';$pageTitle='مدیریت نوبت‌ها';$pageSubtitle='جستجو، فیلتر، تأیید نهایی و بررسی وضعیت پیامک';$labels=['pending_review'=>'در انتظار تأیید','confirmed'=>'تأیید شده','rejected'=>'رد شده','cancelled'=>'لغو شده','completed'=>'انجام شده','no_show'=>'عدم مراجعه','expired'=>'منقضی شده'];$paymentLabels=['none'=>'بدون پرداخت','card_transfer'=>'کارت‌به‌کارت','bale_pay'=>'بله‌پی'];$smsLabels=['disabled'=>'ارسال غیرفعال','queued'=>'در صف ارسال','sending'=>'در حال ارسال','sent'=>'ارسال موفق','failed'=>'ارسال ناموفق'];$status=(string)($_GET['status']??'pending_review');if($status!=='all'&&!isset($labels[$status]))$status='pending_review';$search=mb_substr(trim((string)($_GET['q']??'')),0,60);$paymentMethod=(string)($_GET['payment_method']??'');if(!in_array($paymentMethod,['','none','card_transfer','bale_pay'],true))$paymentMethod='';$sms=(string)($_GET['sms']??'');if(!in_array($sms,['','not_sent','disabled','queued','sending','sent','failed'],true))$sms='';$sort=(string)($_GET['sort']??'newest');$orders=['newest'=>'a.created_at DESC,a.id DESC','oldest'=>'a.created_at ASC,a.id ASC','appointment_asc'=>'a.appointment_date ASC,a.start_time ASC,a.id ASC','appointment_desc'=>'a.appointment_date DESC,a.start_time DESC,a.id DESC'];if(!isset($orders[$sort]))$sort='newest';$where=[];$params=[];if($status!=='all'){$where[]='a.status=:status';$params['status']=$status;}if($search!==''){$where[]='(c.name LIKE :q OR c.phone LIKE :q OR a.tracking_code LIKE :q)';$params['q']='%'.$search.'%';}if($paymentMethod!==''){$where[]='a.payment_method=:method';$params['method']=$paymentMethod;}if($sms==='not_sent')$where[]="NOT EXISTS(SELECT 1 FROM sms_logs sx WHERE sx.appointment_id=a.id AND sx.purpose='customer_confirmation')";elseif($sms!==''){$where[]="(SELECT status FROM sms_logs sx WHERE sx.appointment_id=a.id AND sx.purpose='customer_confirmation' ORDER BY sx.id DESC LIMIT 1)=:sms";$params['sms']=$sms;}$whereSql=$where?'WHERE '.implode(' AND ',$where):'';$page=max(1,(int)($_GET['page']??1));$limit=50;$countFiltered=$pdo->prepare("SELECT COUNT(*) FROM appointments a JOIN customers c ON c.id=a.customer_id $whereSql");$countFiltered->execute($params);$filteredTotal=(int)$countFiltered->fetchColumn();$page=min($page,max(1,(int)ceil($filteredTotal/$limit)));$offset=($page-1)*$limit;
+-$stmt=$pdo->prepare("SELECT a.id,a.tracking_code,a.appointment_date,a.start_time,a.end_time,a.status,a.status_reason,a.auto_confirmed,a.service_name_snapshot,a.price_toman_snapshot,a.deposit_toman_snapshot,a.payment_method,a.notes,a.created_at,a.updated_at,c.name customer_name,c.phone,p.id payment_id,p.status payment_status,p.amount_toman,(SELECT status FROM sms_logs l WHERE l.appointment_id=a.id AND l.purpose='customer_confirmation' ORDER BY l.id DESC LIMIT 1) sms_status,(SELECT id FROM sms_logs l WHERE l.appointment_id=a.id AND l.purpose='customer_confirmation' ORDER BY l.id DESC LIMIT 1) sms_log_id FROM appointments a JOIN customers c ON c.id=a.customer_id LEFT JOIN payments p ON p.appointment_id=a.id AND p.type='deposit' $whereSql ORDER BY ".$orders[$sort]." LIMIT $limit OFFSET $offset");$stmt->execute($params);$rows=$stmt->fetchAll();$pages=max(1,(int)ceil($filteredTotal/$limit));$counts=array_fill_keys(array_keys($labels),0);$total=0;foreach($pdo->query('SELECT status,COUNT(*) count FROM appointments GROUP BY status')->fetchAll()as$item){$counts[$item['status']]=(int)$item['count'];$total+=(int)$item['count'];}
++$stmt=$pdo->prepare("SELECT a.id,a.tracking_code,a.appointment_date,a.start_time,a.end_time,a.status,a.status_reason,a.auto_confirmed,a.service_name_snapshot,a.price_toman_snapshot,a.deposit_toman_snapshot,a.payment_method,a.notes,a.created_at,a.updated_at,c.name customer_name,c.phone,p.id payment_id,p.status payment_status,p.amount_toman,(SELECT status FROM sms_logs l WHERE l.appointment_id=a.id AND l.purpose='customer_confirmation' ORDER BY l.id DESC LIMIT 1) sms_status,(SELECT id FROM sms_logs l WHERE l.appointment_id=a.id AND l.purpose='customer_confirmation' ORDER BY l.id DESC LIMIT 1) sms_log_id,(SELECT error_code FROM sms_logs l WHERE l.appointment_id=a.id AND l.purpose='customer_confirmation' ORDER BY l.id DESC LIMIT 1) sms_error_code FROM appointments a JOIN customers c ON c.id=a.customer_id LEFT JOIN payments p ON p.appointment_id=a.id AND p.type='deposit' $whereSql ORDER BY ".$orders[$sort]." LIMIT $limit OFFSET $offset");$stmt->execute($params);$rows=$stmt->fetchAll();$pages=max(1,(int)ceil($filteredTotal/$limit));$counts=array_fill_keys(array_keys($labels),0);$total=0;foreach($pdo->query('SELECT status,COUNT(*) count FROM appointments GROUP BY status')->fetchAll()as$item){$counts[$item['status']]=(int)$item['count'];$total+=(int)$item['count'];}
+ ?>
+ <!doctype html><html lang="fa" dir="rtl" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="app-base" content="<?=Helpers::e(app_base_path())?>"><meta name="csrf-token" content="<?=Helpers::e(Helpers::csrfToken())?>"><title>مدیریت نوبت‌ها</title><link rel="icon" href="<?=Helpers::e(brand_favicon_url())?>"><link rel="stylesheet" href="<?= app_url('/admin/assets/admin.css?v=3.5.0') ?>"><link rel="stylesheet" href="<?=app_url('/admin/assets/admin-enhancements.css?v=1.2.0')?>"></head><body class="admin-body" data-page="appointments"><?php require __DIR__.'/partials/sidebar.php';?><div class="admin-main"><?php require __DIR__.'/partials/topbar.php';?><main class="dashboard-content"><section class="page-intro"><div><span class="heading-icon pink"><?=sideIcon('calendar')?></span><div><h2>مرکز نهایی‌سازی نوبت‌ها</h2><p>تأیید و رد فقط از مسیر امن سرور انجام می‌شود؛ تأیید نهایی، پیامک مشتری را ایجاد می‌کند.</p></div></div><a class="primary-link" href="<?= app_url('/admin/calendar.php') ?>">تقویم جلالی</a></section>
+ <nav class="filter-tabs review-filter-tabs" aria-label="وضعیت نوبت"><a class="<?=$status==='pending_review'?'is-active':''?>" href="?status=pending_review"><span>در انتظار</span><b><?=Helpers::faNumber($counts['pending_review'])?></b></a><?php foreach(['confirmed','rejected','cancelled','completed']as$key):?><a class="<?=$status===$key?'is-active':''?>" href="?status=<?=$key?>"><span><?=Helpers::e($labels[$key])?></span><b><?=Helpers::faNumber($counts[$key])?></b></a><?php endforeach;?><a class="<?=$status==='all'?'is-active':''?>" href="?status=all"><span>همه</span><b><?=Helpers::faNumber($total)?></b></a></nav>
+ <section class="panel"><form class="appointment-filter-form" method="get"><input type="hidden" name="status" value="<?=Helpers::e($status)?>"><div class="search-field"><input name="q" value="<?=Helpers::e($search)?>" placeholder="نام، موبایل یا کد پیگیری"></div><select class="filter-control" name="payment_method"><option value="">همه روش‌های پرداخت</option><?php foreach($paymentLabels as$key=>$label):?><option value="<?=$key?>" <?=$paymentMethod===$key?'selected':''?>><?=$label?></option><?php endforeach;?></select><select class="filter-control" name="sms"><option value="">همه وضعیت‌های پیامک</option><option value="not_sent" <?=$sms==='not_sent'?'selected':''?>>ارسال نشده</option><?php foreach($smsLabels as$key=>$label):?><option value="<?=$key?>" <?=$sms===$key?'selected':''?>><?=$label?></option><?php endforeach;?></select><select class="filter-control" name="sort"><option value="newest" <?=$sort==='newest'?'selected':''?>>جدیدترین ثبت</option><option value="oldest" <?=$sort==='oldest'?'selected':''?>>قدیمی‌ترین ثبت</option><option value="appointment_asc" <?=$sort==='appointment_asc'?'selected':''?>>نزدیک‌ترین نوبت</option><option value="appointment_desc" <?=$sort==='appointment_desc'?'selected':''?>>دورترین نوبت</option></select><button class="form-submit" type="submit">اعمال فیلتر</button></form></section>
+-<section class="panel"><div class="panel-heading"><div><span class="heading-icon blue"><?=sideIcon('calendar')?></span><span><h2><?=$status==='all'?'همه نوبت‌ها':Helpers::e($labels[$status])?></h2><p><?=Helpers::faNumber($filteredTotal)?> رکورد مطابق فیلتر فعلی</p></span></div></div><div class="table-wrap"><?php if(!$rows):?><div class="page-empty"><strong>نوبتی برای نمایش وجود ندارد.</strong><span>رکوردی مطابق وضعیت و فیلترهای انتخاب‌شده در دیتابیس پیدا نشد.</span></div><?php else:?><table class="admin-table responsive-table appointment-review-table"><thead><tr><th>مشتری و ثبت</th><th>نوبت</th><th>خدمت</th><th>پرداخت</th><th>پیامک تأیید</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody><?php foreach($rows as$row):$canConfirm=(int)$row['deposit_toman_snapshot']===0||$row['payment_status']==='approved';?><tr data-appointment-id="<?=(int)$row['id']?>"><td data-label="مشتری"><strong><?=Helpers::e($row['customer_name'])?></strong><small dir="ltr"><?=Helpers::e($row['phone'])?></small><small>ثبت: <?=Helpers::jalaliDateTime($row['created_at'])?></small></td><td data-label="نوبت"><strong><?=Helpers::e(Jalali::formatIso($row['appointment_date']))?></strong><small dir="ltr"><?=Helpers::e(substr($row['start_time'],0,5))?> تا <?=Helpers::e(substr($row['end_time'],0,5))?></small><small>کد: <?=Helpers::e($row['tracking_code'])?></small></td><td data-label="خدمت"><strong><?=Helpers::e($row['service_name_snapshot'])?></strong><small><?=Helpers::money((int)$row['price_toman_snapshot'])?></small></td><td data-label="پرداخت"><strong><?=Helpers::e($paymentLabels[$row['payment_method']]??$row['payment_method'])?></strong><small><?=$row['payment_status']?Helpers::e(['pending'=>'در انتظار','approved'=>'تأیید شده','rejected'=>'رد شده','refunded'=>'بازگشت'][$row['payment_status']]??$row['payment_status']):'بدون تراکنش'?></small></td><td data-label="پیامک"><span class="sms-state sms-<?=Helpers::e($row['sms_status']??'not_sent')?>"><?=Helpers::e($smsLabels[$row['sms_status']]??'ارسال نشده')?></span><?php if($row['sms_status']==='failed'&&$row['sms_log_id']):?><button class="mini-button retry-sms" data-log-id="<?=(int)$row['sms_log_id']?>" type="button">تلاش مجدد</button><?php endif;?></td><td data-label="وضعیت"><span class="status-badge status-<?=Helpers::e($row['status'])?>"><?=Helpers::e($labels[$row['status']]??$row['status'])?></span><?php if(!empty($row['auto_confirmed'])):?><small class="auto-confirm-label">تأیید خودکار فرم</small><?php endif;?><?php if($row['status_reason']):?><small><?=Helpers::e($row['status_reason'])?></small><?php endif;?></td><td data-label="عملیات"><div class="inline-actions"><?php if($row['status']==='pending_review'):?><button class="mini-button success appointment-action" data-status="confirmed" type="button" <?=$canConfirm?'':'disabled title="ابتدا پرداخت را تأیید کنید."'?>تأیید نهایی</button><button class="mini-button danger appointment-action" data-status="rejected" type="button">رد</button><?php elseif($row['status']==='confirmed'):?><button class="mini-button success appointment-action" data-status="completed" type="button">انجام شد</button><button class="mini-button appointment-action" data-status="no_show" type="button">عدم مراجعه</button><button class="mini-button danger appointment-action" data-status="rejected" type="button">رد</button><button class="mini-button danger appointment-action" data-status="cancelled" type="button">لغو</button><?php elseif(in_array($row['status'],['rejected','cancelled','expired'],true)):?><button class="mini-button appointment-action" data-status="pending_review" type="button">بازگشت به بررسی</button><?php endif;?><a class="mini-button" href="<?=app_url('/admin/calendar.php')?>?date=<?=Helpers::e($row['appointment_date'])?>">جزئیات</a></div></td></tr><?php endforeach;?></tbody></table><?php endif;?></div><?php if($pages>1):$query=$_GET;?><div class="panel-footer"><?php if($page>1):$query['page']=$page-1;?><a href="?<?=Helpers::e(http_build_query($query))?>">صفحه قبل</a><?php endif;?><strong>صفحه <?=Helpers::faNumber($page)?> از <?=Helpers::faNumber($pages)?></strong><?php if($page<$pages):$query['page']=$page+1;?><a href="?<?=Helpers::e(http_build_query($query))?>">صفحه بعد</a><?php endif;?></div><?php endif;?></section></main></div><div id="toast" class="admin-toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="<?= app_url('/admin/assets/admin.js?v=3.5.0') ?>" defer></script><script src="<?= app_url('/admin/assets/appointments.js?v=3.5.0') ?>" defer></script></body></html>
++<section class="panel"><div class="panel-heading"><div><span class="heading-icon blue"><?=sideIcon('calendar')?></span><span><h2><?=$status==='all'?'همه نوبت‌ها':Helpers::e($labels[$status])?></h2><p><?=Helpers::faNumber($filteredTotal)?> رکورد مطابق فیلتر فعلی</p></span></div></div><div class="table-wrap"><?php if(!$rows):?><div class="page-empty"><strong>نوبتی برای نمایش وجود ندارد.</strong><span>رکوردی مطابق وضعیت و فیلترهای انتخاب‌شده در دیتابیس پیدا نشد.</span></div><?php else:?><table class="admin-table responsive-table appointment-review-table"><thead><tr><th>مشتری و ثبت</th><th>نوبت</th><th>خدمت</th><th>پرداخت</th><th>پیامک تأیید</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody><?php foreach($rows as$row):$canConfirm=(int)$row['deposit_toman_snapshot']===0||$row['payment_status']==='approved';?><tr data-appointment-id="<?=(int)$row['id']?>"><td data-label="مشتری"><strong><?=Helpers::e($row['customer_name'])?></strong><small dir="ltr"><?=Helpers::e($row['phone'])?></small><small>ثبت: <?=Helpers::jalaliDateTime($row['created_at'])?></small></td><td data-label="نوبت"><strong><?=Helpers::e(Jalali::formatIso($row['appointment_date']))?></strong><small dir="ltr"><?=Helpers::e(substr($row['start_time'],0,5))?> تا <?=Helpers::e(substr($row['end_time'],0,5))?></small><small>کد: <?=Helpers::e($row['tracking_code'])?></small></td><td data-label="خدمت"><strong><?=Helpers::e($row['service_name_snapshot'])?></strong><small><?=Helpers::money((int)$row['price_toman_snapshot'])?></small></td><td data-label="پرداخت"><strong><?=Helpers::e($paymentLabels[$row['payment_method']]??$row['payment_method'])?></strong><small><?=$row['payment_status']?Helpers::e(['pending'=>'در انتظار','approved'=>'تأیید شده','rejected'=>'رد شده','refunded'=>'بازگشت'][$row['payment_status']]??$row['payment_status']):'بدون تراکنش'?></small></td><td data-label="پیامک"><span class="sms-state sms-<?=Helpers::e($row['sms_status']??'not_sent')?>"><?=Helpers::e(SmsService::isUncertain(['error_code'=>$row['sms_error_code']])?'نتیجه نامشخص؛ نیازمند بررسی':($smsLabels[$row['sms_status']]??'ارسال نشده'))?></span><?php if($row['sms_status']==='failed'&&$row['sms_log_id']&&Auth::can('sms.manage')):?><button class="mini-button retry-sms" data-uncertain="<?=SmsService::isUncertain(['error_code'=>$row['sms_error_code']])?'1':'0'?>" data-log-id="<?=(int)$row['sms_log_id']?>" type="button">تلاش مجدد</button><?php endif;?></td><td data-label="وضعیت"><span class="status-badge status-<?=Helpers::e($row['status'])?>"><?=Helpers::e($labels[$row['status']]??$row['status'])?></span><?php if(!empty($row['auto_confirmed'])):?><small class="auto-confirm-label">تأیید خودکار فرم</small><?php endif;?><?php if($row['status_reason']):?><small><?=Helpers::e($row['status_reason'])?></small><?php endif;?></td><td data-label="عملیات"><div class="inline-actions"><?php if($row['status']==='pending_review'):?><button class="mini-button success appointment-action" data-status="confirmed" type="button" <?=$canConfirm?'':'disabled title="ابتدا پرداخت را تأیید کنید."'?>تأیید نهایی</button><button class="mini-button danger appointment-action" data-status="rejected" type="button">رد</button><?php elseif($row['status']==='confirmed'):?><button class="mini-button success appointment-action" data-status="completed" type="button">انجام شد</button><button class="mini-button appointment-action" data-status="no_show" type="button">عدم مراجعه</button><button class="mini-button danger appointment-action" data-status="rejected" type="button">رد</button><button class="mini-button danger appointment-action" data-status="cancelled" type="button">لغو</button><?php elseif(in_array($row['status'],['rejected','cancelled','expired'],true)):?><button class="mini-button appointment-action" data-status="pending_review" type="button">بازگشت به بررسی</button><?php endif;?><a class="mini-button" href="<?=app_url('/admin/calendar.php')?>?date=<?=Helpers::e($row['appointment_date'])?>">جزئیات</a></div></td></tr><?php endforeach;?></tbody></table><?php endif;?></div><?php if($pages>1):$query=$_GET;?><div class="panel-footer"><?php if($page>1):$query['page']=$page-1;?><a href="?<?=Helpers::e(http_build_query($query))?>">صفحه قبل</a><?php endif;?><strong>صفحه <?=Helpers::faNumber($page)?> از <?=Helpers::faNumber($pages)?></strong><?php if($page<$pages):$query['page']=$page+1;?><a href="?<?=Helpers::e(http_build_query($query))?>">صفحه بعد</a><?php endif;?></div><?php endif;?></section></main></div><div id="toast" class="admin-toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="<?= app_url('/admin/assets/admin.js?v=3.5.0') ?>" defer></script><script src="<?= app_url('/admin/assets/appointments.js?v=3.5.1-sms') ?>" defer></script></body></html>
+--- a/admin/assets/appointments.js
++++ b/admin/assets/appointments.js
+@@ -1 +1 @@
+-(()=>{"use strict";const toast=document.getElementById('toast'),labels={confirmed:'تأیید نهایی نوبت',rejected:'رد درخواست نوبت',cancelled:'لغو نوبت تأییدشده',pending_review:'بازگشت به بررسی',completed:'ثبت انجام خدمت',no_show:'ثبت عدم مراجعه',expired:'ثبت انقضا'};function notify(m,e=false){if(!toast)return;toast.textContent=m;toast.classList.toggle('is-error',e);toast.classList.add('is-visible');setTimeout(()=>toast.classList.remove('is-visible'),3500)}function ask(status){return new Promise(resolve=>{const d=document.createElement('dialog');d.className='confirm-dialog';const reason=['rejected','cancelled'].includes(status);d.innerHTML=`<form method="dialog"><div class="dialog-icon ${reason?'danger':'success'}"></div><h3>${labels[status]||'تغییر وضعیت'}</h3><p>این تغییر در سرور اعتبارسنجی و در تاریخچه فعالیت ثبت می‌شود.${status==='confirmed'?' پس از تأیید، فرآیند پیامک مشتری اجرا خواهد شد.':''}</p>${reason?'<label class="dialog-label">علت<textarea name="reason" required maxlength="500" placeholder="علت را شفاف وارد کنید"></textarea></label>':''}<div class="dialog-actions"><button value="cancel" class="mini-button">انصراف</button><button value="confirm" class="mini-button ${reason?'danger':'success'}">ثبت تغییر</button></div></form>`;document.body.append(d);d.addEventListener('close',()=>{const r=d.querySelector('[name=reason]')?.value.trim()||'',ok=d.returnValue==='confirm'&&(!reason||r.length>1);if(d.returnValue==='confirm'&&!ok)notify('واردکردن علت الزامی است.',true);d.remove();resolve(ok?r:'')},{once:true});d.showModal()})}document.addEventListener('click',async e=>{const retry=e.target.closest('.retry-sms');if(retry){if(!confirm('ارسال این پیامک دوباره تلاش شود؟'))return;retry.disabled=true;try{const r=await AdminUI.request('/admin/api/action.php',{method:'POST',body:JSON.stringify({action:'sms_retry',sms_log_id:Number(retry.dataset.logId)})});notify(r.message);setTimeout(()=>location.reload(),450)}catch(x){notify(x.message,true);retry.disabled=false}return}const b=e.target.closest('.appointment-action');if(!b)return;const row=b.closest('tr[data-appointment-id]'),status=b.dataset.status,reason=await ask(status);if(reason===''&&['rejected','cancelled'].includes(status))return;const old=b.textContent;b.disabled=true;b.textContent='در حال ثبت…';try{const r=await AdminUI.request('/admin/api/action.php',{method:'POST',body:JSON.stringify({action:'appointment_status',appointment_id:Number(row.dataset.appointmentId),status,reason})});let m=r.message;if(r.sms?.status==='failed')m+=' وضعیت پیامک: ارسال ناموفق و قابل تلاش مجدد.';notify(m);setTimeout(()=>location.reload(),500)}catch(x){notify(x.message,true);b.disabled=false;b.textContent=old}})})();
++(()=>{"use strict";const toast=document.getElementById('toast'),labels={confirmed:'تأیید نهایی نوبت',rejected:'رد درخواست نوبت',cancelled:'لغو نوبت تأییدشده',pending_review:'بازگشت به بررسی',completed:'ثبت انجام خدمت',no_show:'ثبت عدم مراجعه',expired:'ثبت انقضا'};function notify(m,e=false){if(!toast)return;toast.textContent=m;toast.classList.toggle('is-error',e);toast.classList.add('is-visible');setTimeout(()=>toast.classList.remove('is-visible'),3500)}function ask(status){return new Promise(resolve=>{const d=document.createElement('dialog');d.className='confirm-dialog';const reason=['rejected','cancelled'].includes(status);d.innerHTML=`<form method="dialog"><div class="dialog-icon ${reason?'danger':'success'}"></div><h3>${labels[status]||'تغییر وضعیت'}</h3><p>این تغییر در سرور اعتبارسنجی و در تاریخچه فعالیت ثبت می‌شود.${status==='confirmed'?' پس از تأیید، فرآیند پیامک مشتری اجرا خواهد شد.':''}</p>${reason?'<label class="dialog-label">علت<textarea name="reason" required maxlength="500" placeholder="علت را شفاف وارد کنید"></textarea></label>':''}<div class="dialog-actions"><button value="cancel" class="mini-button">انصراف</button><button value="confirm" class="mini-button ${reason?'danger':'success'}">ثبت تغییر</button></div></form>`;document.body.append(d);d.addEventListener('close',()=>{const r=d.querySelector('[name=reason]')?.value.trim()||'',ok=d.returnValue==='confirm'&&(!reason||r.length>1);if(d.returnValue==='confirm'&&!ok)notify('واردکردن علت الزامی است.',true);d.remove();resolve(ok?r:'')},{once:true});d.showModal()})}document.addEventListener('click',async e=>{const retry=e.target.closest('.retry-sms');if(retry){const uncertain=retry.dataset.uncertain==='1';if(!confirm(uncertain?'آیا پنل سرویس‌دهنده را بررسی کرده‌اید؟ نتیجه قبلی نامشخص است؛ با ادامه، خطر ارسال پیامک تکراری را می‌پذیرید.':'ارسال این پیامک دوباره تلاش شود؟'))return;retry.disabled=true;try{const r=await AdminUI.request('/admin/api/action.php',{method:'POST',body:JSON.stringify({action:'sms_retry',sms_log_id:Number(retry.dataset.logId),confirm_uncertain:uncertain})});notify(r.message);setTimeout(()=>location.reload(),450)}catch(x){notify(x.message,true);retry.disabled=false}return}const b=e.target.closest('.appointment-action');if(!b)return;const row=b.closest('tr[data-appointment-id]'),status=b.dataset.status,reason=await ask(status);if(reason===''&&['rejected','cancelled'].includes(status))return;const old=b.textContent;b.disabled=true;b.textContent='در حال ثبت…';try{const r=await AdminUI.request('/admin/api/action.php',{method:'POST',body:JSON.stringify({action:'appointment_status',appointment_id:Number(row.dataset.appointmentId),status,reason})});let m=r.message;if(r.sms?.status==='failed')m+=r.sms.uncertain?' نتیجه پیامک نامشخص است؛ پیش از تکرار پنل سرویس‌دهنده را بررسی کنید.':' وضعیت پیامک: ارسال ناموفق؛ لاگ پیامک را بررسی کنید.';notify(m);setTimeout(()=>location.reload(),500)}catch(x){notify(x.message,true);b.disabled=false;b.textContent=old}})})();
+--- a/admin/assets/settings.js
++++ b/admin/assets/settings.js
+@@ -120,6 +120,7 @@
+       const result = await request(form.dataset.endpoint, { method:"POST", body:JSON.stringify({ type:form.dataset.type, values }) });
+       toast(uploadResult ? `${result.message} لوگوی کارت نیز به‌روزرسانی شد.` : result.message);
+       if (form.dataset.type === "password") form.reset();
++      if (form.dataset.type === "sms") { ["sms_username","sms_api_key","sms_password"].forEach(name => { if(form.elements[name]) form.elements[name].value = ""; }); setTimeout(() => location.reload(),800); }
+       if (result.reload || form.dataset.type === "receipt_cleanup") setTimeout(() => location.reload(), 800);
+     } catch (error) { toast(error.message, "error"); }
+     finally { button.disabled = false; }
+@@ -161,3 +162,41 @@
+ 
+   window.addEventListener("beforeunload", () => objectUrls.forEach(url => URL.revokeObjectURL(url)));
+ })();
++
++// Optional Melipayamak test uses the same authenticated service as real notification sends.
++(() => {
++  'use strict';
++  const form = document.getElementById('smsTestForm');
++  if (!form) return;
++  const mode = form.elements.mode, result = document.getElementById('smsTestResult');
++  const update = () => {
++    const pattern = mode.value === 'pattern';
++    form.querySelectorAll('[data-pattern-test]').forEach(el => { el.hidden = !pattern; });
++    form.elements.body_id.required = pattern;
++    form.querySelector('[data-sms-test-text-label]').textContent = pattern ? 'فقط مقدارهای پترن به ترتیب، جداشده با ;' : 'متن کامل پیامک';
++  };
++  mode.addEventListener('change', update); update();
++  form.addEventListener('submit', async event => {
++    event.preventDefault(); if (!form.reportValidity()) return;
++    const button = form.querySelector('button[type="submit"]');button.disabled = true;
++    const payload = Object.fromEntries(new FormData(form).entries()); payload.confirm_send = form.elements.confirm_send.checked;
++    if (mode.value === 'normal') { delete payload.body_id; delete payload.expected_count; }
++    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
++    let received = false;
++    result.textContent = 'در حال ارسال؛ تا دریافت نتیجه دوباره کلیک نکنید…';
++    try {
++      const response = await fetch(form.dataset.endpoint, { method: 'POST', headers: { 'Content-Type':'application/json', Accept:'application/json','X-CSRF-Token':csrf }, body:JSON.stringify(payload) });
++      const data = await response.json(); received = true;
++      result.textContent = (data.message || 'نتیجه تست قابل خواندن نیست.') + (data.log_id ? ` — لاگ ${data.log_id}` : '');
++      if (data.uncertain) result.textContent += ' ارسال خودکار مجدد متوقف شد. پیش از تست تازه، پنل ملی‌پیامک را بررسی کنید.';
++      if (data.log_id) { // A completed logical test needs an explicit new confirmation for any NEW send.
++        const nonce = crypto.getRandomValues(new Uint8Array(16));
++        form.elements.nonce.value = Array.from(nonce, n => n.toString(16).padStart(2,'0')).join('');
++        form.elements.confirm_send.checked = false;
++      }
++    } catch (_) {
++      // Retain nonce if HTTP outcome is unknown: repeating the same test cannot cause a second SMS.
++      result.textContent = 'پاسخ درخواست مشخص نیست. ابتدا لاگ پیامک و پنل ملی‌پیامک را بررسی کنید؛ شناسه تست برای جلوگیری از ارسال تکراری حفظ شد.';
++    } finally { button.disabled = false; }
++  });
++})();
+--- a/admin/assets/sms.js
++++ b/admin/assets/sms.js
+@@ -1 +1 @@
+-(()=>{"use strict";document.addEventListener('click',async e=>{const b=e.target.closest('.retry-sms');if(!b)return;if(!confirm('ارسال این پیامک دوباره تلاش شود؟'))return;b.disabled=true;try{const r=await AdminUI.request('/admin/api/action.php',{method:'POST',body:JSON.stringify({action:'sms_retry',sms_log_id:Number(b.dataset.id)})});AdminUI.toast(r.message);setTimeout(()=>location.reload(),500)}catch(x){AdminUI.toast(x.message,'error');b.disabled=false}})})();
++(()=>{"use strict";document.addEventListener('click',async e=>{const b=e.target.closest('.retry-sms');if(!b)return;const uncertain=b.dataset.uncertain==='1';if(!confirm(uncertain?'آیا پنل ملی‌پیامک را بررسی کرده‌اید؟ نتیجه قبلی نامشخص است؛ با ادامه، خطر ارسال پیامک تکراری را می‌پذیرید.':'ارسال این پیامک دوباره تلاش شود؟'))return;b.disabled=true;try{const r=await AdminUI.request('/admin/api/action.php',{method:'POST',body:JSON.stringify({action:'sms_retry',sms_log_id:Number(b.dataset.id),confirm_uncertain:uncertain})});AdminUI.toast(r.message);setTimeout(()=>location.reload(),500)}catch(x){AdminUI.toast(x.message,'error');b.disabled=false}})})();
+--- /dev/null
++++ b/admin/partials/sms-pattern-settings.php
+@@ -0,0 +1,41 @@
++<?php
++use App\Helpers;
++// Included only by the permission-checked settings page; all values here are NON-secret.
++if(!defined('APP_ROOT')){http_response_code(404);exit;}
++try{$patternOptions=\App\Sms\PatternConfig::options($s);}catch(Throwable){$patternOptions=['mode'=>'normal','transport'=>'rest','ids'=>[]];}
++$nonce=bin2hex(random_bytes(16));
++?>
++<section id="sms-patterns" class="panel">
++ <div class="panel-heading"><div><span class="heading-icon blue"><?=sideIcon('message')?></span><span><h2>ارسال عادی یا پترن ملی‌پیامک</h2><p>REST پیش‌فرض است؛ SOAP2 متد SendByBaseNumber2 را با HTTPS و cURL فراخوانی می‌کند.</p></span></div></div>
++ <div class="settings-notice"><p>نام کاربری و <b>APIKey حساب</b> را در بخش بالا ذخیره کنید. نام پارامتر وب‌سرویس «password» است، اما مقدار آن APIKey است، نه رمز ورود پنل. مقدارهای ذخیره‌شده دوباره به مرورگر فرستاده نمی‌شوند.</p></div>
++ <form class="admin-form ajax-form" data-endpoint="<?=app_url('/admin/api/settings.php')?>" data-type="sms_patterns">
++  <div class="form-grid">
++   <div class="form-field"><label>نوع ارسال</label><select name="sms_mode" data-sms-mode><option value="normal" <?=$patternOptions['mode']==='normal'?'selected':''?>>عادی — متن کامل</option><option value="pattern" <?=$patternOptions['mode']==='pattern'?'selected':''?>>پترن — فقط متغیرها</option></select></div>
++   <div class="form-field"><label>روش پترن</label><select name="sms_pattern_transport"><option value="rest" <?=$patternOptions['transport']==='rest'?'selected':''?>>REST / BaseServiceNumber (پیشنهادی)</option><option value="soap2" <?=$patternOptions['transport']==='soap2'?'selected':''?>>SOAP / SendByBaseNumber2</option></select></div>
++   <?php foreach(\App\Sms\PatternConfig::TYPES as $type=>$spec):$id=(int)($patternOptions['ids'][$type]??0);?>
++   <div class="form-field"><label><?=Helpers::e($spec['label'])?> — Body ID</label><input name="<?=Helpers::e($spec['key'])?>" type="number" min="1" max="2147483647" step="1" dir="ltr" value="<?=$id?:''?>" placeholder="کد پترن تأییدشده"><small><?=count($spec['fields'])?> متغیر؛ ترتیب در راهنمای زیر.</small></div>
++   <?php endforeach;?>
++   <div class="form-field wide"><div class="settings-notice"><p>تأیید مشتری: نام مشتری؛ تاریخ جلالی؛ ساعت؛ شماره تماس مدیر<br>اعلان مدیر: نام مدیر؛ نام مشتری؛ تاریخ؛ ساعت<br>لغو: نام مشتری؛ کد پیگیری — <b>بدون علت لغو</b><br>جابه‌جایی: نام مشتری؛ کد پیگیری؛ تاریخ جدید؛ ساعت جدید<br>یادآوری: نام مدیر؛ نام مشتری؛ تاریخ؛ ساعت؛ دقیقه یادآوری؛ کد پیگیری</p><p>در حالت پترن برای هر نوع فعال، Body ID مستقل لازم است. تنظیم نامعتبر باعث ارسال متن کامل به عنوان جایگزین نمی‌شود. داده صف‌شده، Body ID و ترتیب متغیر زمان ثبت خود را نگه می‌دارد.</p></div></div>
++   <div class="form-field wide"><button class="form-submit" type="submit">ذخیره حالت و پترن‌ها</button></div>
++  </div>
++ </form>
++</section>
++<?php if(\App\Auth::can('sms.manage')):?>
++<section id="sms-test" class="panel">
++ <div class="panel-heading"><div><span class="heading-icon pink"><?=sideIcon('message')?></span><span><h2>تست واقعی ارسال SMS</h2><p>با تنظیمات ذخیره‌شده و همان Provider؛ هر تست حداکثر یک تلاش دارد و می‌تواند اعتبار مصرف کند.</p></span></div></div>
++ <form id="smsTestForm" class="admin-form" data-endpoint="<?=app_url('/admin/api/sms-test.php')?>">
++  <input name="nonce" type="hidden" value="<?=$nonce?>">
++  <div class="form-grid">
++   <div class="form-field"><label>گیرنده تست</label><input name="recipient" dir="ltr" required inputmode="tel" placeholder="09123456789" maxlength="20"></div>
++   <div class="form-field"><label>نوع تست</label><select name="mode"><option value="normal">عادی</option><option value="pattern">پترن ملی‌پیامک</option></select></div>
++   <div class="form-field" data-pattern-test hidden><label>Body ID تست</label><input name="body_id" type="number" min="1" max="2147483647" dir="ltr"></div>
++   <div class="form-field" data-pattern-test hidden><label>روش ارسال</label><select name="transport"><option value="rest">REST / BaseServiceNumber</option><option value="soap2">SOAP / SendByBaseNumber2</option></select></div>
++   <div class="form-field" data-pattern-test hidden><label>تعداد متغیر مورد انتظار (اختیاری)</label><input name="expected_count" type="number" min="1" max="20"></div>
++   <div class="form-field wide"><label data-sms-test-text-label>متن کامل پیامک</label><textarea name="text" required maxlength="2000" placeholder="در حالت پترن: علی رضایی;۱۴۰۵/۰۶/۱۸;۱۴:۳۰"></textarea></div>
++   <div class="form-field wide"><label><input name="confirm_send" type="checkbox" required> ارسال واقعی به شماره واردشده و مصرف احتمالی اعتبار را تأیید می‌کنم.</label><small>این تست حتی با خاموش بودن ارسال خودکار SMS اجرا می‌شود؛ برای آزمایش امن قبل از فعال‌سازی. موفقیت یعنی پذیرش توسط سرویس، نه تضمین تحویل گوشی.</small></div>
++   <div class="form-field wide"><button class="form-submit" type="submit">ارسال یک پیامک تست</button></div>
++   <div class="form-field wide"><output id="smsTestResult" role="status" aria-live="polite"></output></div>
++  </div>
++ </form>
++</section>
++<?php endif;?>
+--- a/admin/settings.php
++++ b/admin/settings.php
+@@ -1,7 +1,9 @@
+ <?php
+ declare(strict_types=1);require dirname(__DIR__).'/app/bootstrap.php';
+-use App\Auth;use App\BackupService;use App\BalePayService;use App\Branding;use App\Helpers;use App\Location;use App\ReceiptRetentionService;use App\Settings;use App\SmsService;
++use App\Auth;use App\BackupService;use App\BalePayService;use App\Branding;use App\Helpers;use App\Location;use App\ReceiptRetentionService;use App\Settings;use App\SmsService;use App\Sms\Credentials;use App\Sms\PatternConfig;
+ Auth::requirePermission('settings.manage');$activePage='settings';$pageTitle='تنظیمات متمرکز';$pageSubtitle='مدیریت کسب‌وکار، پرداخت، پیامک و امنیت';$s=Settings::all();$apiConfigured=trim((string)($s['sms_api_key']??''))!=='';$passwordConfigured=trim((string)($s['sms_password']??''))!=='';$strongPasswordPolicy=!empty($s['security_strong_password_policy_enabled']);$cardLogoPath=trim(str_replace('\\','/',(string)($s['card_logo_path']??'')));$cardLogoUrl=preg_match('~\Aassets/uploads/card-logo-[a-f0-9]{32}\.(?:png|jpg|webp)\z~D',$cardLogoPath)&&is_file(dirname(__DIR__).'/'.$cardLogoPath)?app_url('/'.$cardLogoPath):'';$smsAdminRecipient=trim((string)($s['sms_admin_recipient']??''))?:trim((string)($s['admin_phone']??''));$profileUrl=Branding::profileUrl();$faviconUrl=Branding::faviconUrl();$receiptStatus=Auth::role()==='owner'?ReceiptRetentionService::status():[];$backups=Auth::role()==='owner'?BackupService::catalog():[];$baleBotConfigured=trim((string)($s['bale_bot_token']??''))!=='';$baleProviderConfigured=trim((string)($s['bale_provider_token']??''))!=='';$baleWebhookUrl=BalePayService::webhookUrl();$location=Location::settings();
++$smsCredentialConfig=['username'=>$s['sms_username']??'','api_key'=>$s['sms_api_key']??'','password'=>$s['sms_password']??'','extra'=>$s['sms_extra_params']??[],'endpoint'=>$s['sms_endpoint']??''];
++$smsEndpoint=(string)($s['sms_endpoint']??'');$smsEndpointHidden=Credentials::redact($smsEndpoint,$smsCredentialConfig)!==$smsEndpoint;
+ ?>
+ <!doctype html><html lang="fa" dir="rtl" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="app-base" content="<?=Helpers::e(app_base_path())?>"><meta name="csrf-token" content="<?=Helpers::e(Helpers::csrfToken())?>"><title>تنظیمات پنل</title><link rel="icon" href="<?=Helpers::e(brand_favicon_url())?>"><link rel="stylesheet" href="<?= app_url('/admin/assets/admin.css?v=3.5.0') ?>"><link rel="stylesheet" href="<?=app_url('/admin/assets/admin-enhancements.css?v=1.2.0')?>"></head><body class="admin-body" data-page="settings"><?php require __DIR__.'/partials/sidebar.php';?><div class="admin-main"><?php require __DIR__.'/partials/topbar.php';?><main class="dashboard-content">
+ <section class="panel"><div class="panel-heading"><div><span class="heading-icon lilac"><?=sideIcon('settings')?></span><span><h2>اطلاعات کسب‌وکار و مدیر</h2><p>اطلاعات تماس در پیام تأیید مشتری استفاده می‌شود.</p></span></div></div><form class="admin-form ajax-form" data-endpoint="<?= app_url('/admin/api/settings.php') ?>" data-type="general"><div class="form-grid"><div class="form-field"><label>نام برند</label><input name="brand_name" required maxlength="60" value="<?=Helpers::e((string)($s['brand_name']??'امیر'))?>"></div><div class="form-field"><label>زیرعنوان برند</label><input name="brand_subtitle" maxlength="100" value="<?=Helpers::e((string)($s['brand_subtitle']??''))?>"></div><div class="form-field"><label>نام نمایشی مدیر</label><input name="admin_display_name" required maxlength="80" value="<?=Helpers::e((string)($s['admin_display_name']??'مدیر'))?>"></div><div class="form-field"><label>شماره موبایل مدیر</label><input name="admin_phone" dir="ltr" inputmode="numeric" maxlength="11" placeholder="شماره ۱۱ رقمی موبایل" value="<?=Helpers::e((string)($s['admin_phone']??''))?>"></div><div class="form-field wide"><label>آدرس اینستاگرام</label><input name="instagram_url" type="url" dir="ltr" value="<?=Helpers::e((string)($s['instagram_url']??''))?>"></div><div class="form-field wide"><button class="form-submit" type="submit">ذخیره اطلاعات عمومی</button></div></div></form></section>
+@@ -17,7 +19,9 @@
+ <section id="booking-flow" class="panel"><div class="panel-heading"><div><span class="heading-icon sky"><?=sideIcon('calendar')?></span><span><h2>تأیید خودکار رزرو فرم</h2><p>گردش تأیید درخواست‌های جدید مشتری را تعیین کنید.</p></span></div></div><form class="admin-form ajax-form" data-endpoint="<?=app_url('/admin/api/settings.php')?>" data-type="booking_flow"><div class="form-grid"><div class="form-field wide"><label>روش نهایی‌سازی رزرو</label><select name="auto_confirm_bookings"><option value="0" <?=empty($s['auto_confirm_bookings'])?'selected':''?>>تأیید دستی مدیر (در انتظار بررسی)</option><option value="1" <?=!empty($s['auto_confirm_bookings'])?'selected':''?>>تأیید خودکار بلافاصله پس از ثبت معتبر فرم</option></select></div><div class="form-field wide"><div class="settings-notice"><strong>رفتار امن پرداخت</strong><p>در حالت خودکار، رزرو کارت‌به‌کارت پس از دریافت رسید تأیید می‌شود اما خود رسید و پرداخت همچنان قابل بررسی و رد است. بله‌پی بدون تغییر، فقط پس از وبهوک پرداخت موفق نوبت را می‌سازد. مدیر بعداً می‌تواند نوبت را رد، لغو یا جابه‌جا کند.</p></div></div><div class="form-field wide"><button class="form-submit" type="submit">ذخیره روش تأیید رزرو</button></div></div></form></section>
+ <section id="sms" class="panel"><div class="panel-heading"><div><span class="heading-icon blue"><?=sideIcon('message')?></span><span><h2>پیامک و سرویس‌دهنده ایرانی</h2><p>اطلاعات دسترسی محرمانه‌اند و مقدار ذخیره‌شده هرگز در صفحه نمایش داده نمی‌شود.</p></span></div><a class="table-action" href="<?= app_url('/admin/sms.php') ?>">مشاهده لاگ ارسال</a></div><form class="admin-form ajax-form" data-endpoint="<?= app_url('/admin/api/settings.php') ?>" data-type="sms"><div class="form-grid"><div class="form-field"><label>ارسال پیامک</label><select name="sms_enabled"><option value="0" <?=empty($s['sms_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['sms_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>پیامک نوبت جدید به مدیر</label><select name="sms_admin_notifications_enabled"><option value="0" <?=empty($s['sms_admin_notifications_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['sms_admin_notifications_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>شماره دریافت‌کننده پیامک مدیریت</label><input name="sms_admin_recipient" dir="ltr" inputmode="numeric" maxlength="11" placeholder="مثلاً 09123456789" value="<?=Helpers::e($smsAdminRecipient)?>"><small>اعلان نوبت جدید به این شماره ارسال می‌شود.</small></div>
+ <div class="form-field"><label>شماره دوم (اختیاری)</label><input name="sms_admin_recipient_2" dir="ltr" inputmode="numeric" maxlength="11" placeholder="مثلاً 09123456789" value="<?=Helpers::e(trim((string)($s['sms_admin_recipient_2']??'')))?>"><small>حداکثر ۳ شماره برای دریافت پیامک.</small></div>
+-<div class="form-field"><label>شماره سوم (اختیاری)</label><input name="sms_admin_recipient_3" dir="ltr" inputmode="numeric" maxlength="11" placeholder="مثلاً 09123456789" value="<?=Helpers::e(trim((string)($s['sms_admin_recipient_3']??'')))?>"><small>حداکثر ۳ شماره برای دریافت پیامک.</small></div><div class="form-field"><label>پیامک تأیید نهایی به مشتری</label><select name="sms_customer_confirmations_enabled"><option value="0" <?=empty($s['sms_customer_confirmations_enabled']??true)?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['sms_customer_confirmations_enabled']??true)?'selected':''?>>روشن</option></select></div><div class="form-field"><label>پیامک لغو نوبت به مشتری</label><select name="sms_customer_cancellations_enabled"><option value="0" <?=empty($s['sms_customer_cancellations_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['sms_customer_cancellations_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>پیامک تغییر زمان به مشتری</label><select name="sms_customer_reschedules_enabled"><option value="0" <?=empty($s['sms_customer_reschedules_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['sms_customer_reschedules_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>یادآوری پیش از نوبت به مدیر</label><select name="sms_admin_reminder_enabled"><option value="0" <?=empty($s['sms_admin_reminder_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['sms_admin_reminder_enabled'])?'selected':''?>>روشن</option></select><small>نیازمند اجرای Cron صف پیامک در هر دقیقه است.</small></div><div class="form-field"><label>چند دقیقه قبل یادآوری شود؟</label><input name="sms_admin_reminder_minutes" type="number" min="1" max="1440" step="1" inputmode="numeric" value="<?=max(1,min(1440,(int)($s['sms_admin_reminder_minutes']??30)))?>"><small>از ۱ دقیقه تا ۲۴ ساعت قبل؛ Worker در نخستین دقیقه ورود به این بازه پیام را می‌سازد.</small></div><div class="form-field"><label>سرویس‌دهنده</label><select name="sms_provider"><option value="">انتخاب نشده</option><?php foreach(['kavenegar'=>'کاوه‌نگار','melipayamak'=>'ملی‌پیامک','ippanel'=>'آی‌پی‌پنل','generic_json'=>'سرویس سفارشی']as$key=>$label):?><option value="<?=$key?>" <?=($s['sms_provider']??'')===$key?'selected':''?>><?=$label?></option><?php endforeach;?></select></div><div class="form-field"><label>شماره ارسال‌کننده</label><input name="sms_sender" dir="ltr" maxlength="30" value="<?=Helpers::e((string)($s['sms_sender']??''))?>"></div><div class="form-field wide"><label>نشانی امن سرویس‌دهنده</label><input name="sms_endpoint" type="url" dir="ltr" placeholder="برای سرویس‌دهنده‌های دارای نشانی پیش‌فرض می‌تواند خالی باشد" value="<?=Helpers::e((string)($s['sms_endpoint']??''))?>"></div><div class="form-field"><label>نام کاربری</label><input name="sms_username" dir="ltr" autocomplete="off" value="<?=Helpers::e((string)($s['sms_username']??''))?>"></div><div class="form-field"><label>کلید دسترسی <?=$apiConfigured?'<small class="configured-secret">ذخیره شده</small>':''?></label><input name="sms_api_key" type="password" dir="ltr" autocomplete="new-password" placeholder="برای حفظ مقدار فعلی خالی بگذارید"></div><div class="form-field"><label>رمز سرویس‌دهنده <?=$passwordConfigured?'<small class="configured-secret">ذخیره شده</small>':''?></label><input name="sms_password" type="password" dir="ltr" autocomplete="new-password" placeholder="برای حفظ مقدار فعلی خالی بگذارید"></div><div class="form-field"><label>مهلت پاسخ (ثانیه)</label><input name="sms_timeout_seconds" type="number" min="3" max="30" value="<?=(int)($s['sms_timeout_seconds']??12)?>"></div><div class="form-field"><label>حداکثر تلاش مجدد</label><input name="sms_max_attempts" type="number" min="1" max="10" value="<?=(int)($s['sms_max_attempts']??3)?>"></div><div class="form-field wide"><label>پارامترهای اضافی سرویس سفارشی</label><textarea name="sms_extra_params" dir="ltr" placeholder='{"line":"..."}'><?=Helpers::e(json_encode(($s['sms_extra_params']??[])===[]?(object)[]:$s['sms_extra_params'],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES))?></textarea></div><div class="form-field wide"><label>متن پیامک تأیید مشتری</label><textarea name="sms_customer_template" required><?=Helpers::e((string)($s['sms_customer_template']??SmsService::CUSTOMER_TEMPLATE))?></textarea><small>متغیرها: [نام مشتری] [تاریخ] [ساعت] [شماره تلفن ادمین] [کد پیگیری]</small></div><div class="form-field wide"><label>متن پیامک نوبت جدید مدیر</label><textarea name="sms_admin_template" required><?=Helpers::e((string)($s['sms_admin_template']??SmsService::ADMIN_TEMPLATE))?></textarea><small>متغیرها: [نام ادمین] [نام مشتری] [تاریخ] [ساعت] [کد پیگیری]</small></div><div class="form-field wide"><label>متن پیامک لغو نوبت مشتری</label><textarea name="sms_customer_cancelled_template" required><?=Helpers::e((string)($s['sms_customer_cancelled_template']??SmsService::CANCELLED_TEMPLATE))?></textarea><small>متغیرهای الزامی: [نام مشتری] [کد پیگیری] [علت]</small></div><div class="form-field wide"><label>متن پیامک تغییر زمان مشتری</label><textarea name="sms_customer_rescheduled_template" required><?=Helpers::e((string)($s['sms_customer_rescheduled_template']??SmsService::RESCHEDULED_TEMPLATE))?></textarea><small>متغیرهای الزامی: [نام مشتری] [تاریخ] [ساعت]؛ [کد پیگیری] نیز قابل استفاده است.</small></div><div class="form-field wide"><label>متن یادآوری نوبت مدیر</label><textarea name="sms_admin_reminder_template" required><?=Helpers::e((string)($s['sms_admin_reminder_template']??SmsService::ADMIN_REMINDER_TEMPLATE))?></textarea><small>متغیرهای الزامی: [نام ادمین] [نام مشتری] [تاریخ] [ساعت]؛ [دقایق یادآوری] و [کد پیگیری] نیز قابل استفاده است.</small></div><div class="form-field wide"><button class="form-submit" type="submit">ذخیره امن تنظیمات پیامک</button></div></div></form></section>
++<div class="form-field"><label>شماره سوم (اختیاری)</label><input name="sms_admin_recipient_3" dir="ltr" inputmode="numeric" maxlength="11" placeholder="مثلاً 09123456789" value="<?=Helpers::e(trim((string)($s['sms_admin_recipient_3']??'')))?>"><small>حداکثر ۳ شماره برای دریافت پیامک.</small></div><div class="form-field"><label>پیامک تأیید نهایی به مشتری</label><select name="sms_customer_confirmations_enabled"><option value="0" <?=empty($s['sms_customer_confirmations_enabled']??true)?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['sms_customer_confirmations_enabled']??true)?'selected':''?>>روشن</option></select></div><div class="form-field"><label>پیامک لغو نوبت به مشتری</label><select name="sms_customer_cancellations_enabled"><option value="0" <?=empty($s['sms_customer_cancellations_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['sms_customer_cancellations_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>پیامک تغییر زمان به مشتری</label><select name="sms_customer_reschedules_enabled"><option value="0" <?=empty($s['sms_customer_reschedules_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['sms_customer_reschedules_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>یادآوری پیش از نوبت به مدیر</label><select name="sms_admin_reminder_enabled"><option value="0" <?=empty($s['sms_admin_reminder_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['sms_admin_reminder_enabled'])?'selected':''?>>روشن</option></select><small>نیازمند اجرای Cron صف پیامک در هر دقیقه است.</small></div><div class="form-field"><label>چند دقیقه قبل یادآوری شود؟</label><input name="sms_admin_reminder_minutes" type="number" min="1" max="1440" step="1" inputmode="numeric" value="<?=max(1,min(1440,(int)($s['sms_admin_reminder_minutes']??30)))?>"><small>از ۱ دقیقه تا ۲۴ ساعت قبل؛ Worker در نخستین دقیقه ورود به این بازه پیام را می‌سازد.</small></div><div class="form-field"><label>سرویس‌دهنده</label><select name="sms_provider"><option value="">انتخاب نشده</option><?php foreach(['kavenegar'=>'کاوه‌نگار','melipayamak'=>'ملی‌پیامک','ippanel'=>'آی‌پی‌پنل','generic_json'=>'سرویس سفارشی']as$key=>$label):?><option value="<?=$key?>" <?=($s['sms_provider']??'')===$key?'selected':''?>><?=$label?></option><?php endforeach;?></select></div><div class="form-field"><label>شماره ارسال‌کننده</label><input name="sms_sender" dir="ltr" maxlength="30" value="<?=Helpers::e((string)($s['sms_sender']??''))?>"></div><div class="form-field wide"><label>نشانی امن سرویس‌دهنده</label><input name="sms_endpoint" type="url" dir="ltr" placeholder="برای سرویس‌دهنده‌های دارای نشانی پیش‌فرض می‌تواند خالی باشد" value="<?=Helpers::e($smsEndpointHidden?'':$smsEndpoint)?>"></div><div class="form-field"><label>نام کاربری ملی‌پیامک/سرویس <?=!empty($s['sms_username'])?'<small class="configured-secret">ذخیره شده</small>':''?></label><input name="sms_username" type="password" dir="ltr" autocomplete="new-password" placeholder="برای حفظ مقدار ذخیره‌شده خالی بگذارید"></div><div class="form-field"><label>APIKey وب‌سرویس <?=$apiConfigured?'<small class="configured-secret">ذخیره شده</small>':''?></label><input name="sms_api_key" type="password" dir="ltr" autocomplete="new-password" placeholder="برای حفظ مقدار فعلی خالی بگذارید"></div><div class="form-field"><label>رمز سرویس‌های دیگر / محل قدیمی APIKey <?=$passwordConfigured?'<small class="configured-secret">ذخیره شده</small>':''?></label><input name="sms_password" type="password" dir="ltr" autocomplete="new-password" placeholder="برای حفظ مقدار فعلی خالی بگذارید"></div><div class="form-field"><label>مهلت پاسخ (ثانیه)</label><input name="sms_timeout_seconds" type="number" min="3" max="30" value="<?=(int)($s['sms_timeout_seconds']??12)?>"></div><div class="form-field"><label>حداکثر تلاش مجدد</label><input name="sms_max_attempts" type="number" min="1" max="10" value="<?=(int)($s['sms_max_attempts']??3)?>"></div><div class="form-field wide"><label>پارامترهای اضافی سرویس سفارشی</label><textarea name="sms_extra_params" dir="ltr" placeholder='{"line":"..."}'><?=Helpers::e(json_encode(Credentials::publicExtra(is_array($s['sms_extra_params']??null)?$s['sms_extra_params']:[],['username'=>$s['sms_username']??'','api_key'=>$s['sms_api_key']??'','password'=>$s['sms_password']??''])?: (object)[],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES))?></textarea></div><div class="form-field wide"><label>متن پیامک تأیید مشتری</label><textarea name="sms_customer_template" required><?=Helpers::e((string)($s['sms_customer_template']??SmsService::CUSTOMER_TEMPLATE))?></textarea><small>متغیرها: [نام مشتری] [تاریخ] [ساعت] [شماره تلفن ادمین] [کد پیگیری]</small></div><div class="form-field wide"><label>متن پیامک نوبت جدید مدیر</label><textarea name="sms_admin_template" required><?=Helpers::e((string)($s['sms_admin_template']??SmsService::ADMIN_TEMPLATE))?></textarea><small>متغیرها: [نام ادمین] [نام مشتری] [تاریخ] [ساعت] [کد پیگیری]</small></div><div class="form-field wide"><label>متن پیامک لغو نوبت مشتری</label><textarea name="sms_customer_cancelled_template" required><?=Helpers::e(SmsService::cancellationTemplate((string)($s['sms_customer_cancelled_template']??SmsService::CANCELLED_TEMPLATE)))?></textarea><small>متغیرهای الزامی: [نام مشتری] [کد پیگیری]؛ علت لغو به مشتری ارسال نمی‌شود.</small></div><div class="form-field wide"><label>متن پیامک تغییر زمان مشتری</label><textarea name="sms_customer_rescheduled_template" required><?=Helpers::e((string)($s['sms_customer_rescheduled_template']??SmsService::RESCHEDULED_TEMPLATE))?></textarea><small>متغیرهای الزامی: [نام مشتری] [تاریخ] [ساعت]؛ [کد پیگیری] نیز قابل استفاده است.</small></div><div class="form-field wide"><label>متن یادآوری نوبت مدیر</label><textarea name="sms_admin_reminder_template" required><?=Helpers::e((string)($s['sms_admin_reminder_template']??SmsService::ADMIN_REMINDER_TEMPLATE))?></textarea><small>متغیرهای الزامی: [نام ادمین] [نام مشتری] [تاریخ] [ساعت]؛ [دقایق یادآوری] و [کد پیگیری] نیز قابل استفاده است.</small></div><div class="form-field wide"><button class="form-submit" type="submit">ذخیره امن تنظیمات پیامک</button></div></div></form></section>
++<?php require __DIR__.'/partials/sms-pattern-settings.php'; ?>
++
+ <?php if(Auth::role()==='owner'):?><section id="security" class="panel"><div class="panel-heading"><div><span class="heading-icon pink"><?=sideIcon('activity')?></span><span><h2>لایه‌های امنیتی اختیاری</h2><p>همه این گزینه‌ها در حالت پیش‌فرض خاموش‌اند و فقط مالک می‌تواند آن‌ها را فعال کند.</p></span></div></div><div class="settings-notice"><strong>کنترل‌های پایه غیرقابل‌خاموش‌شدن</strong><p>ورود با رمز، هش امن رمز، سطح دسترسی مدیران، اعتبار درخواست، بررسی فایل رسید و یکپارچگی دیتابیس برای جلوگیری از خرابی سامانه همیشه فعال می‌مانند؛ این موارد مانع ورود معتبر نمی‌شوند.</p></div><form class="admin-form ajax-form" data-endpoint="<?= app_url('/admin/api/settings.php') ?>" data-type="security"><div class="form-grid"><div class="form-field"><label>محدودیت نرخ و محافظت تلاش ورود</label><select name="security_rate_limits_enabled"><option value="0" <?=empty($s['security_rate_limits_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['security_rate_limits_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>کنترل ضدربات فرم رزرو</label><select name="security_antibot_enabled"><option value="0" <?=empty($s['security_antibot_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['security_antibot_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>سربرگ‌های سخت‌گیرانه مرورگر</label><select name="security_strict_headers_enabled"><option value="0" <?=empty($s['security_strict_headers_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['security_strict_headers_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>اتصال نشست به مرورگر</label><select name="security_session_binding_enabled"><option value="0" <?=empty($s['security_session_binding_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['security_session_binding_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>خروج خودکار پس از دو ساعت</label><select name="security_session_timeout_enabled"><option value="0" <?=empty($s['security_session_timeout_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['security_session_timeout_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>اجبار تغییر رمز اولیه</label><select name="security_forced_password_change_enabled"><option value="0" <?=empty($s['security_forced_password_change_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['security_forced_password_change_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field"><label>سیاست رمز قوی</label><select name="security_strong_password_policy_enabled"><option value="0" <?=empty($s['security_strong_password_policy_enabled'])?'selected':''?>>خاموش</option><option value="1" <?=!empty($s['security_strong_password_policy_enabled'])?'selected':''?>>روشن</option></select></div><div class="form-field wide"><button class="form-submit" type="submit">ذخیره تنظیمات امنیتی</button></div></div></form></section><?php endif;?>
+ <div class="content-grid"><section id="account" class="panel"><div class="panel-heading"><div><span class="heading-icon pink"><?=sideIcon('user')?></span><span><h2>رمز حساب</h2><p>حداقل طول فعلی: <?=$strongPasswordPolicy?'۱۲ نویسه همراه حرف و عدد':'۶ نویسه'?>.</p></span></div></div><form class="admin-form ajax-form" data-endpoint="<?= app_url('/admin/api/settings.php') ?>" data-type="password"><div class="form-grid"><div class="form-field wide"><label>رمز فعلی</label><input name="current_password" type="password" autocomplete="current-password" required></div><div class="form-field"><label>رمز جدید</label><input name="new_password" type="password" minlength="<?=$strongPasswordPolicy?12:6?>" autocomplete="new-password" required></div><div class="form-field"><label>تکرار رمز جدید</label><input name="new_password_confirmation" type="password" minlength="<?=$strongPasswordPolicy?12:6?>" autocomplete="new-password" required></div><div class="form-field wide"><button class="form-submit" type="submit">تغییر رمز عبور</button></div></div></form></section><section id="backups" class="panel backup-panel"><div class="panel-heading"><div><span class="heading-icon lilac"><?=sideIcon('activity')?></span><span><h2>پشتیبان‌گیری و بازیابی</h2><p>فایل‌ها در `BACKUP` ساخته، اعتبارسنجی و برای دانلود یا بازیابی آماده می‌شوند.</p></span></div></div><form class="admin-form ajax-form" data-endpoint="<?=app_url('/admin/api/settings.php')?>" data-type="backup"><button class="form-submit" type="submit">ساخت نسخه پشتیبان اکنون</button></form><div class="backup-list"><?php if(!$backups):?><div class="backup-empty">هنوز فایل پشتیبانی ساخته نشده است.</div><?php else:?><?php foreach($backups as$backup):?><article class="backup-item" data-backup="<?=Helpers::e($backup['name'])?>"><div><strong><?=Helpers::e($backup['name'])?></strong><small><?=Helpers::e(Helpers::jalaliDateTime($backup['created_at']))?> · <?=Helpers::faNumber((int)ceil($backup['size']/1024))?> کیلوبایت · Schema <?=Helpers::faNumber((int)$backup['schema_version'])?> · <?=Helpers::e($backup['reason'])?></small></div><span class="backup-integrity <?=$backup['valid']?'is-valid':'is-invalid'?>"><?=$backup['valid']?'سالم':'نامعتبر'?></span><div class="backup-actions"><a class="mini-button" href="<?=app_url('/admin/backup-file.php?file='.rawurlencode($backup['name']))?>">دانلود</a><?php if($backup['valid']):?><button class="mini-button restore-backup" type="button">بازیابی</button><?php endif;?><button class="mini-button danger delete-backup" type="button">حذف</button></div></article><?php endforeach;?><?php endif;?></div><form id="uploadBackupForm" class="backup-upload-form" data-endpoint="<?=app_url('/admin/api/backup.php')?>" enctype="multipart/form-data"><strong>بازیابی با فایل آپلودی</strong><p>فایل mbbackup همین سامانه را انتخاب کنید. پیش از جایگزینی، یک نسخه «پیش از بازیابی» خودکار ساخته می‌شود.</p><input id="backupUploadInput" type="file" accept=".mbbackup,application/octet-stream" required><label>رمز فعلی حساب<input id="backupUploadPassword" type="password" autocomplete="current-password" required></label><button class="mini-button" type="submit">اعتبارسنجی، آپلود و بازیابی</button></form></section></div>
+-</main></div><dialog id="backupActionDialog" class="backup-action-dialog"><form method="dialog"><span class="dialog-symbol"><?=sideIcon('activity')?></span><h2 id="backupDialogTitle">تأیید عملیات پشتیبان</h2><p id="backupDialogMessage">برای ادامه، رمز فعلی حساب را وارد کنید.</p><label>رمز فعلی<input id="backupDialogPassword" type="password" autocomplete="current-password" required></label><div class="dialog-actions"><button value="cancel" class="mini-button">انصراف</button><button value="confirm" class="mini-button success">تأیید امن</button></div></form></dialog><div id="toast" class="admin-toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="<?= app_url('/admin/assets/admin.js?v=3.5.0') ?>" defer></script><script src="<?= app_url('/admin/assets/settings.js?v=3.9.0') ?>" defer></script></body></html>
++</main></div><dialog id="backupActionDialog" class="backup-action-dialog"><form method="dialog"><span class="dialog-symbol"><?=sideIcon('activity')?></span><h2 id="backupDialogTitle">تأیید عملیات پشتیبان</h2><p id="backupDialogMessage">برای ادامه، رمز فعلی حساب را وارد کنید.</p><label>رمز فعلی<input id="backupDialogPassword" type="password" autocomplete="current-password" required></label><div class="dialog-actions"><button value="cancel" class="mini-button">انصراف</button><button value="confirm" class="mini-button success">تأیید امن</button></div></form></dialog><div id="toast" class="admin-toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="<?= app_url('/admin/assets/admin.js?v=3.5.0') ?>" defer></script><script src="<?= app_url('/admin/assets/settings.js?v=sms-pattern-3.9.0') ?>" defer></script></body></html>
+--- a/admin/sms.php
++++ b/admin/sms.php
+@@ -1,6 +1,6 @@
+ <?php
+ declare(strict_types=1);require dirname(__DIR__).'/app/bootstrap.php';
+-use App\Auth;use App\Database;use App\Helpers;
+-Auth::requirePermission('sms.view');if(!Auth::can('sms.view')&&!Auth::can('sms.manage'))Auth::requirePermission('sms.view');$activePage='sms';$pageTitle='پیامک‌ها';$pageSubtitle='گزارش ارسال، خطا و تلاش مجدد کنترل‌شده';$status=(string)($_GET['status']??'');$allowed=['disabled','queued','sending','sent','failed'];$where=in_array($status,$allowed,true)?'WHERE l.status=:status':'';$stmt=Database::connection()->prepare("SELECT l.*,c.name customer_name,a.tracking_code FROM sms_logs l LEFT JOIN customers c ON c.id=l.customer_id LEFT JOIN appointments a ON a.id=l.appointment_id $where ORDER BY l.created_at DESC LIMIT 300");$stmt->execute($where?['status'=>$status]:[]);$rows=$stmt->fetchAll();$labels=['disabled'=>'ارسال غیرفعال','queued'=>'در صف ارسال','sending'=>'در حال ارسال','sent'=>'ارسال موفق','failed'=>'ارسال ناموفق'];$purpose=['admin_new_booking'=>'اطلاع نوبت جدید به مدیر','customer_confirmation'=>'تأیید نوبت مشتری','customer_cancelled'=>'اطلاع لغو نوبت به مشتری','customer_rescheduled'=>'اطلاع تغییر زمان به مشتری','admin_reminder'=>'یادآوری نیم‌ساعت قبل به مدیر','manual'=>'دستی/قدیمی'];$providers=['kavenegar'=>'کاوه‌نگار','melipayamak'=>'ملی‌پیامک','ippanel'=>'آی‌پی‌پنل','generic_json'=>'سرویس سفارشی'];
++use App\Auth;use App\Database;use App\Helpers;use App\SmsService;
++Auth::requirePermission('sms.view');if(!Auth::can('sms.view')&&!Auth::can('sms.manage'))Auth::requirePermission('sms.view');$activePage='sms';$pageTitle='پیامک‌ها';$pageSubtitle='گزارش ارسال، خطا و تلاش مجدد کنترل‌شده';$status=(string)($_GET['status']??'');$allowed=['disabled','queued','sending','sent','failed'];$where=in_array($status,$allowed,true)?'WHERE l.status=:status':'';$stmt=Database::connection()->prepare("SELECT l.*,c.name customer_name,a.tracking_code FROM sms_logs l LEFT JOIN customers c ON c.id=l.customer_id LEFT JOIN appointments a ON a.id=l.appointment_id $where ORDER BY l.created_at DESC LIMIT 300");$stmt->execute($where?['status'=>$status]:[]);$rows=$stmt->fetchAll();$labels=['disabled'=>'ارسال غیرفعال','queued'=>'در صف ارسال','sending'=>'در حال ارسال','sent'=>'پذیرفته‌شده توسط سرویس','failed'=>'ارسال ناموفق'];$purpose=['admin_new_booking'=>'اطلاع نوبت جدید به مدیر','customer_confirmation'=>'تأیید نوبت مشتری','customer_cancelled'=>'اطلاع لغو نوبت به مشتری','customer_rescheduled'=>'اطلاع تغییر زمان به مشتری','admin_reminder'=>'یادآوری نیم‌ساعت قبل به مدیر','manual'=>'دستی/قدیمی'];$providers=['kavenegar'=>'کاوه‌نگار','melipayamak'=>'ملی‌پیامک','ippanel'=>'آی‌پی‌پنل','generic_json'=>'سرویس سفارشی'];
+ ?>
+-<!doctype html><html lang="fa" dir="rtl" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="app-base" content="<?=Helpers::e(app_base_path())?>"><meta name="csrf-token" content="<?=Helpers::e(Helpers::csrfToken())?>"><title>لاگ پیامک</title><link rel="icon" href="<?=Helpers::e(brand_favicon_url())?>"><link rel="stylesheet" href="<?= app_url('/admin/assets/admin.css?v=3.5.0') ?>"><link rel="stylesheet" href="<?=app_url('/admin/assets/admin-enhancements.css?v=1.2.0')?>"></head><body class="admin-body" data-page="sms"><?php require __DIR__.'/partials/sidebar.php';?><div class="admin-main"><?php require __DIR__.'/partials/topbar.php';?><main class="dashboard-content"><section class="page-intro"><div><span class="heading-icon blue"><?=sideIcon('message')?></span><div><h2>وضعیت ارسال پیامک‌ها</h2><p>وضعیت موفق فقط پس از پاسخ موفق سرویس‌دهنده ثبت می‌شود؛ اطلاعات دسترسی در این صفحه وجود ندارند.</p></div></div><?php if(Auth::can('settings.manage')):?><a class="primary-link" href="<?= app_url('/admin/settings.php#sms') ?>">تنظیمات سرویس‌دهنده</a><?php endif;?></section><nav class="filter-tabs"><a class="<?=$status===''?'is-active':''?>" href="<?= app_url('/admin/sms.php') ?>">همه</a><?php foreach($allowed as$key):?><a class="<?=$status===$key?'is-active':''?>" href="?status=<?=$key?>"><?=$labels[$key]?></a><?php endforeach;?></nav><section class="panel"><div class="table-wrap"><?php if(!$rows):?><div class="page-empty"><strong>هنوز گزارش پیامکی وجود ندارد.</strong><span>با ثبت نوبت یا تأیید نهایی، نتیجه ارسال در این بخش ثبت می‌شود.</span></div><?php else:?><table class="admin-table responsive-table"><thead><tr><th>زمان</th><th>نوع پیام</th><th>نوبت/مشتری</th><th>گیرنده</th><th>سرویس‌دهنده</th><th>وضعیت</th><th>تلاش</th><th>خطای امن</th><th>عملیات</th></tr></thead><tbody><?php foreach($rows as$row):?><tr><td data-label="زمان"><?=Helpers::jalaliDateTime($row['created_at'])?></td><td data-label="نوع"><?=Helpers::e($purpose[$row['purpose']]??$row['purpose'])?></td><td data-label="نوبت"><strong><?=Helpers::e($row['customer_name']??'—')?></strong><small><?=Helpers::e($row['tracking_code']??'—')?></small></td><td data-label="گیرنده" dir="ltr"><?=Helpers::e($row['recipient'])?></td><td data-label="سرویس‌دهنده"><?=Helpers::e($providers[$row['provider']]??'—')?></td><td data-label="وضعیت"><span class="sms-state sms-<?=Helpers::e($row['status'])?>"><?=Helpers::e($labels[$row['status']]??$row['status'])?></span></td><td data-label="تلاش"><?=Helpers::faNumber((int)$row['attempt_count'])?> از <?=Helpers::faNumber((int)$row['max_attempts'])?></td><td data-label="خطا"><?=Helpers::e($row['error_message']??'—')?></td><td data-label="عملیات"><?php if($row['status']==='failed'&&(int)$row['attempt_count']<(int)$row['max_attempts']&&Auth::can('sms.manage')):?><button class="mini-button retry-sms" data-id="<?=(int)$row['id']?>">تلاش مجدد</button><?php else:?>—<?php endif;?></td></tr><?php endforeach;?></tbody></table><?php endif;?></div></section></main></div><div id="toast" class="admin-toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="<?= app_url('/admin/assets/admin.js?v=3.5.0') ?>" defer></script><script src="<?= app_url('/admin/assets/sms.js?v=3.5.0') ?>" defer></script></body></html>
++<!doctype html><html lang="fa" dir="rtl" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="app-base" content="<?=Helpers::e(app_base_path())?>"><meta name="csrf-token" content="<?=Helpers::e(Helpers::csrfToken())?>"><title>لاگ پیامک</title><link rel="icon" href="<?=Helpers::e(brand_favicon_url())?>"><link rel="stylesheet" href="<?= app_url('/admin/assets/admin.css?v=3.5.0') ?>"><link rel="stylesheet" href="<?=app_url('/admin/assets/admin-enhancements.css?v=1.2.0')?>"></head><body class="admin-body" data-page="sms"><?php require __DIR__.'/partials/sidebar.php';?><div class="admin-main"><?php require __DIR__.'/partials/topbar.php';?><main class="dashboard-content"><section class="page-intro"><div><span class="heading-icon blue"><?=sideIcon('message')?></span><div><h2>وضعیت ارسال پیامک‌ها</h2><p>وضعیت موفق فقط پس از پاسخ موفق سرویس‌دهنده ثبت می‌شود؛ اطلاعات دسترسی در این صفحه وجود ندارند.</p></div></div><?php if(Auth::can('settings.manage')):?><a class="primary-link" href="<?= app_url('/admin/settings.php#sms') ?>">تنظیمات سرویس‌دهنده</a><?php endif;?></section><nav class="filter-tabs"><a class="<?=$status===''?'is-active':''?>" href="<?= app_url('/admin/sms.php') ?>">همه</a><?php foreach($allowed as$key):?><a class="<?=$status===$key?'is-active':''?>" href="?status=<?=$key?>"><?=$labels[$key]?></a><?php endforeach;?></nav><section class="panel"><div class="table-wrap"><?php if(!$rows):?><div class="page-empty"><strong>هنوز گزارش پیامکی وجود ندارد.</strong><span>با ثبت نوبت یا تأیید نهایی، نتیجه ارسال در این بخش ثبت می‌شود.</span></div><?php else:?><table class="admin-table responsive-table"><thead><tr><th>زمان</th><th>نوع پیام</th><th>نوبت/مشتری</th><th>گیرنده</th><th>سرویس‌دهنده</th><th>وضعیت</th><th>تلاش</th><th>خطای امن</th><th>عملیات</th></tr></thead><tbody><?php foreach($rows as$row):?><tr><td data-label="زمان"><?=Helpers::jalaliDateTime($row['created_at'])?></td><td data-label="نوع"><?=Helpers::e($purpose[$row['purpose']]??$row['purpose'])?><small><?=Helpers::e(SmsService::deliveryLabel((string)$row['message']))?></small></td><td data-label="نوبت"><strong><?=Helpers::e($row['customer_name']??'—')?></strong><small><?=Helpers::e($row['tracking_code']??'—')?></small></td><td data-label="گیرنده" dir="ltr"><?=Helpers::e($row['recipient'])?></td><td data-label="سرویس‌دهنده"><?=Helpers::e($providers[$row['provider']]??'—')?></td><td data-label="وضعیت"><span class="sms-state sms-<?=Helpers::e($row['status'])?>"><?=Helpers::e(SmsService::isUncertain($row)?'نتیجه نامشخص؛ نیازمند بررسی':($labels[$row['status']]??$row['status']))?></span></td><td data-label="تلاش"><?=Helpers::faNumber((int)$row['attempt_count'])?> از <?=Helpers::faNumber((int)$row['max_attempts'])?></td><td data-label="خطا"><?=Helpers::e($row['error_message']??'—')?></td><td data-label="عملیات"><?php if($row['status']==='failed'&&(int)$row['attempt_count']<(int)$row['max_attempts']&&Auth::can('sms.manage')):?><button class="mini-button retry-sms" data-id="<?=(int)$row['id']?>" data-uncertain="<?=SmsService::isUncertain($row)?'1':'0'?>">تلاش مجدد</button><?php else:?>—<?php endif;?></td></tr><?php endforeach;?></tbody></table><?php endif;?></div></section></main></div><div id="toast" class="admin-toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="<?= app_url('/admin/assets/admin.js?v=3.5.0') ?>" defer></script><script src="<?= app_url('/admin/assets/sms.js?v=pattern-1') ?>" defer></script></body></html>
+--- a/app/Installer.php
++++ b/app/Installer.php
+@@ -76,7 +76,7 @@
+             'sms_provider'=>'',
+             'sms_endpoint'=>'',
+             'sms_api_key'=>['value'=>'','type'=>'secret'],
+-            'sms_username'=>'',
++            'sms_username'=>['value'=>'','type'=>'secret'],
+             'sms_password'=>['value'=>'','type'=>'secret'],
+             'sms_sender'=>'',
+             'sms_timeout_seconds'=>['value'=>12,'type'=>'integer'],
+@@ -95,7 +95,7 @@
+                 'sms_admin_reminder_enabled'=>['value'=>false,'type'=>'boolean'],
+                 'sms_customer_cancellations_enabled'=>['value'=>false,'type'=>'boolean'],
+                 'sms_customer_reschedules_enabled'=>['value'=>false,'type'=>'boolean'],
+-                'sms_customer_cancelled_template'=>'[نام مشتری] عزیز، نوبت شما با کد [کد پیگیری] لغو شد. علت: [علت]',
++                'sms_customer_cancelled_template'=>SmsService::CANCELLED_TEMPLATE,
+                 'sms_customer_rescheduled_template'=>'[نام مشتری] عزیز، زمان نوبت شما با کد [کد پیگیری] به تاریخ [تاریخ] ساعت [ساعت] تغییر کرد.',
+                 'sms_admin_reminder_template'=>'[نام ادمین] عزیز، یادآوری نوبت [نام مشتری] در تاریخ [تاریخ] ساعت [ساعت]؛ حدود [دقایق یادآوری] دقیقه دیگر. کد: [کد پیگیری]',
+                 'sms_admin_recipient_2'=>'','sms_admin_recipient_3'=>'',
+--- a/app/RateLimiter.php
++++ b/app/RateLimiter.php
+@@ -8,9 +8,9 @@
+ 
+ final class RateLimiter
+ {
+-    public static function enforce(string $action, string $subject, int $limit, int $windowSeconds, int $blockSeconds = 300): void
++    public static function enforce(string $action, string $subject, int $limit, int $windowSeconds, int $blockSeconds = 300, bool $always = false): void
+     {
+-        if (!SecurityOptions::enabled('rate_limits')) return;
++        if (!$always && !SecurityOptions::enabled('rate_limits')) return;
+ 
+         $limit = max(1, $limit);
+         $windowSeconds = max(10, $windowSeconds);
+--- /dev/null
++++ b/app/Sms/Credentials.php
+@@ -0,0 +1,33 @@
++<?php
++declare(strict_types=1);
++namespace App\Sms;
++final class Credentials
++{
++    public static function redact(string $text,array $config): string
++    {
++        $secrets=[];$values=[];
++        foreach(['api_key','password','username'] as $k)$values[]=(string)($config[$k]??'');
++        $collect=static function(array $data)use(&$collect,&$values):void{foreach($data as $k=>$v){if(is_array($v))$collect($v);elseif(is_scalar($v)&&preg_match('/password|api.?key|secret|token|username|authorization/i',(string)$k))$values[]=(string)$v;}};
++        $collect(is_array($config['extra']??null)?$config['extra']:[]);
++        $endpoint=(string)($config['endpoint']??'');$query=[];parse_str((string)parse_url($endpoint,PHP_URL_QUERY),$query);$collect($query);
++        foreach([PHP_URL_USER,PHP_URL_PASS] as $part)$values[]=(string)parse_url($endpoint,$part);
++        foreach($values as $original){$v=trim($original);if($v==='')continue;$secrets[]=$original;
++            $j=json_encode($v,JSON_THROW_ON_ERROR);$ju=json_encode($v,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
++            array_push($secrets,$v,rawurlencode($v),urlencode($v),htmlspecialchars($v,ENT_QUOTES|ENT_XML1,'UTF-8'),substr($j,1,-1),substr($ju,1,-1),base64_encode($v));
++        }
++        usort($secrets,static fn($a,$b)=>strlen($b)<=>strlen($a));
++        $text=str_replace(array_unique($secrets),'[REDACTED]',$text);
++        $text=preg_replace('~((?:password|api[_-]?key|username|token|secret)\s*["\x27]?\s*[:=]\s*["\x27]?)[^\s"\x27<>&,}]+~i','$1[REDACTED]',$text)??'[redacted]';
++        return $text;
++    }
++    public static function publicExtra(array $extra,array $config): array
++    {
++        $config['extra']=$extra;
++        $walk=static function($data)use(&$walk,$config){if(!is_array($data))return is_string($data)&&self::redact($data,$config)!==$data?'[REDACTED]':$data;$out=[];foreach($data as $k=>$v)$out[$k]=preg_match('/password|api.?key|secret|token|username/i',(string)$k)?'[REDACTED]':$walk($v);return $out;};
++        return $walk($extra);
++    }
++    public static function restoreRedactions(array $submitted,array $stored): array
++    {
++        foreach($submitted as $k=>&$v){if($v==='[REDACTED]'&&array_key_exists($k,$stored))$v=$stored[$k];elseif(is_array($v))$v=self::restoreRedactions($v,is_array($stored[$k]??null)?$stored[$k]:[]);}unset($v);return $submitted;
++    }
++}
+--- a/app/Sms/GenericJsonProvider.php
++++ b/app/Sms/GenericJsonProvider.php
+@@ -16,7 +16,7 @@
+         if(($this->config['username']??'')!=='')$payload['username']=$this->config['username'];
+         if(($this->config['password']??'')!=='')$payload['password']=$this->config['password'];
+         foreach(($this->config['extra']??[])as$key=>$value)if(is_string($key)&&is_scalar($value))$payload[$key]=$value;
+-        try{$response=$this->http->post((string)$this->config['endpoint'],$payload,$headers,true);}catch(\Throwable$e){return new SmsResult(false,null,'transport',self::safe($e->getMessage()));}
++        try{$response=$this->http->post((string)$this->config['endpoint'],$payload,$headers,true);}catch(TransportException $e){return SmsResult::transportFailure($e);}catch(\Throwable$e){return new SmsResult(false,null,'transport',self::safe($e->getMessage()));}
+         if($response['status']>=200&&$response['status']<300){$json=$response['json']??[];$id=$json['id']??$json['message_id']??$json['messageId']??null;return new SmsResult(true,$id!==null?(string)$id:null);}
+         return new SmsResult(false,null,'http_'.$response['status'],'پاسخ ناموفق سرویس‌دهنده با کد '.$response['status']);
+     }
+--- a/app/Sms/HttpClient.php
++++ b/app/Sms/HttpClient.php
+@@ -1,37 +1,41 @@
+ <?php
+ declare(strict_types=1);
+-
+ namespace App\Sms;
+-
+ use RuntimeException;
+-
+-final class HttpClient
++final class HttpClient implements HttpTransport
+ {
+-    public function __construct(private readonly int $timeout = 12) {}
+-
+-    public function post(string $url, array $payload, array $headers = [], bool $json = true): array
++    public function __construct(private readonly int $timeout=12) {}
++    public function post(string $url,array $payload,array $headers=[],bool $json=true): array
+     {
+-        if (!filter_var($url,FILTER_VALIDATE_URL) || strtolower((string)parse_url($url,PHP_URL_SCHEME)) !== 'https') {
+-            throw new RuntimeException('نشانی سرویس پیامک باید یک آدرس اینترنتی امن باشد.');
+-        }
++        $body=$json?json_encode($payload,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR):http_build_query($payload,'','&',PHP_QUERY_RFC3986);
++        return $this->request($url,$body,array_merge([$json?'Content-Type: application/json; charset=UTF-8':'Content-Type: application/x-www-form-urlencoded; charset=UTF-8','Accept: application/json'],$headers));
++    }
++    public function postXml(string $url,string $xml,array $headers=[]): array
++    { return $this->request($url,$xml,array_merge(['Content-Type: text/xml; charset=utf-8','Accept: text/xml'],$headers)); }
++    private function request(string $url,string $body,array $headers): array
++    {
++        if(!filter_var($url,FILTER_VALIDATE_URL)||strtolower((string)parse_url($url,PHP_URL_SCHEME))!=='https'||parse_url($url,PHP_URL_USER)!==null||parse_url($url,PHP_URL_PASS)!==null||parse_url($url,PHP_URL_FRAGMENT)!==null)throw new RuntimeException('نشانی سرویس پیامک باید HTTPS بدون اطلاعات ورود در URL باشد.');
++        foreach($headers as $h)if(!is_string($h)||strpbrk($h,"\r\n")!==false)throw new RuntimeException('سرآیند سرویس پیامک معتبر نیست.');
+         $host=strtolower((string)parse_url($url,PHP_URL_HOST));$port=(int)(parse_url($url,PHP_URL_PORT)?:443);
+-        if($host===''||$host==='localhost'||$port<1||$port>65535||filter_var($host,FILTER_VALIDATE_IP,FILTER_FLAG_IPV6))throw new RuntimeException('مقصد سرویس‌دهنده مجاز نیست.');
++        if($host===''||$host==='localhost'||$port<1||$port>65535||filter_var(trim($host,'[]'),FILTER_VALIDATE_IP,FILTER_FLAG_IPV6))throw new RuntimeException('مقصد سرویس‌دهنده مجاز نیست.');
+         $ips=filter_var($host,FILTER_VALIDATE_IP)?[$host]:(gethostbynamel($host)?:[]);
+-        if(!$ips)throw new RuntimeException('نام میزبان سرویس‌دهنده قابل شناسایی نیست.');
+-        foreach($ips as$ip)if(!filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_NO_PRIV_RANGE|FILTER_FLAG_NO_RES_RANGE))throw new RuntimeException('مقصد داخلی یا رزروشده برای سرویس‌دهنده مجاز نیست.');
+-        if (!function_exists('curl_init')) throw new RuntimeException('افزونه ارتباط اینترنتی روی سرور فعال نیست.');
+-        $body=$json?json_encode($payload,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES):http_build_query($payload);
+-        $headers=array_merge([$json?'Content-Type: application/json':'Content-Type: application/x-www-form-urlencoded','Accept: application/json'],$headers);
+-        $ch=curl_init($url);
+-        curl_setopt_array($ch,[
+-            CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_HTTPHEADER=>$headers,CURLOPT_POSTFIELDS=>$body,
+-            CURLOPT_TIMEOUT=>max(3,min(30,$this->timeout)),CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_FOLLOWLOCATION=>false,
+-            CURLOPT_MAXREDIRS=>0,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_REDIR_PROTOCOLS=>CURLPROTO_HTTPS,
+-            CURLOPT_RESOLVE=>[$host.':'.$port.':'.$ips[0]],
++        if(!$ips)throw new TransportException('transport');
++        foreach($ips as $ip)if(!filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4|FILTER_FLAG_GLOBAL_RANGE)||(int)explode('.',$ip)[0]>=224)throw new RuntimeException('مقصد داخلی یا رزروشده برای سرویس‌دهنده مجاز نیست.');
++        if(!function_exists('curl_init'))throw new RuntimeException('افزونه cURL روی سرور فعال نیست.');
++        $response='';$overflow=false;$ch=curl_init($url);
++        if($ch===false)throw new TransportException('transport');
++        curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_HTTPHEADER=>$headers,CURLOPT_POSTFIELDS=>$body,
++            CURLOPT_TIMEOUT=>max(3,min(30,$this->timeout)),CURLOPT_CONNECTTIMEOUT=>min(5,max(3,$this->timeout)),
++            CURLOPT_FOLLOWLOCATION=>false,CURLOPT_MAXREDIRS=>0,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_REDIR_PROTOCOLS=>CURLPROTO_HTTPS,
++            CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_PROXY=>'',CURLOPT_RESOLVE=>[$host.':'.$port.':'.$ips[0]],
++            CURLOPT_WRITEFUNCTION=>static function($ch,string $chunk)use(&$response,&$overflow):int{if(strlen($response)+strlen($chunk)>65536){$overflow=true;return 0;}$response.=$chunk;return strlen($chunk);},
+         ]);
+-        $response=curl_exec($ch);$code=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE);$error=curl_error($ch);curl_close($ch);
+-        if($response===false)throw new RuntimeException($error!==''?'ارتباط با سرویس‌دهنده برقرار نشد.':'پاسخی از سرویس‌دهنده دریافت نشد.');
+-        $decoded=json_decode((string)$response,true);
+-        return ['status'=>$code,'json'=>is_array($decoded)?$decoded:null,'raw'=>mb_substr(strip_tags((string)$response),0,1000)];
++        try{$ok=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE);$errno=curl_errno($ch);}
++        finally{curl_close($ch);}
++        if($overflow)throw new TransportException('response_too_large',true);
++        // Portable libcurl errno values: DNS, connection, TLS handshake, certificate, CA file.
++        if($ok===false)throw new TransportException($errno===CURLE_OPERATION_TIMEDOUT?'timeout':'transport',!in_array($errno,[6,7,35,60,77],true));
++        $decoded=json_decode($response,true,32,JSON_BIGINT_AS_STRING);
++        return ['status'=>$status,'json'=>$decoded,'raw'=>$response];
+     }
+ }
+--- /dev/null
++++ b/app/Sms/HttpTransport.php
+@@ -0,0 +1,8 @@
++<?php
++declare(strict_types=1);
++namespace App\Sms;
++interface HttpTransport
++{
++    public function post(string $url,array $payload,array $headers=[],bool $json=true): array;
++    public function postXml(string $url,string $xml,array $headers=[]): array;
++}
+--- a/app/Sms/IpPanelProvider.php
++++ b/app/Sms/IpPanelProvider.php
+@@ -11,7 +11,7 @@
+         $key=(string)($this->config['api_key']??'');$endpoint=(string)($this->config['endpoint']??'');
+         if($key===''||$endpoint==='')return new SmsResult(false,null,'configuration','توکن و نشانی سرویس آی‌پی‌پنل کامل نیست.');
+         $payload=['sending_number'=>$this->config['sender']??'','recipients'=>[$recipient],'message'=>$message];
+-        try{$r=$this->http->post($endpoint,$payload,['Authorization: AccessKey '.$key],true);}catch(\Throwable){return new SmsResult(false,null,'transport','ارتباط با آی‌پی‌پنل برقرار نشد.');}
++        try{$r=$this->http->post($endpoint,$payload,['Authorization: AccessKey '.$key],true);}catch(TransportException $e){return SmsResult::transportFailure($e);}catch(\Throwable){return new SmsResult(false,null,'transport','ارتباط با آی‌پی‌پنل برقرار نشد.');}
+         if($r['status']>=200&&$r['status']<300){$json=$r['json']??[];$id=$json['data']['message_outbox_ids'][0]??$json['message_id']??null;return new SmsResult(true,$id!==null?(string)$id:null);}
+         return new SmsResult(false,null,'http_'.$r['status'],'پاسخ ناموفق آی‌پی‌پنل دریافت شد.');
+     }
+--- a/app/Sms/KavenegarProvider.php
++++ b/app/Sms/KavenegarProvider.php
+@@ -13,7 +13,7 @@
+         if($key==='')return new SmsResult(false,null,'configuration','کلید دسترسی کاوه‌نگار تنظیم نشده است.');
+         $endpoint=trim((string)($this->config['endpoint']??''))?:'https://api.kavenegar.com/v1/'.rawurlencode($key).'/sms/send.json';
+         $payload=['receptor'=>$recipient,'message'=>$message];if(($this->config['sender']??'')!=='')$payload['sender']=$this->config['sender'];
+-        try{$r=$this->http->post($endpoint,$payload,[],false);}catch(\Throwable$e){return new SmsResult(false,null,'transport','ارتباط با کاوه‌نگار برقرار نشد.');}
++        try{$r=$this->http->post($endpoint,$payload,[],false);}catch(TransportException $e){return SmsResult::transportFailure($e);}catch(\Throwable$e){return new SmsResult(false,null,'transport','ارتباط با کاوه‌نگار برقرار نشد.');}
+         $entry=$r['json']['return']??[];$success=$r['status']>=200&&$r['status']<300&&((int)($entry['status']??200)===200);
+         if($success){$id=$r['json']['entries'][0]['messageid']??null;return new SmsResult(true,$id!==null?(string)$id:null);}
+         return new SmsResult(false,null,'provider_'.($entry['status']??$r['status']),mb_substr((string)($entry['message']??'پاسخ ناموفق کاوه‌نگار'),0,400));
+--- a/app/Sms/MelipayamakProvider.php
++++ b/app/Sms/MelipayamakProvider.php
+@@ -1,18 +1,104 @@
+ <?php
+ declare(strict_types=1);
+-
+ namespace App\Sms;
+-
++/** No SDK, no HTTP fallback, no network retry. SOAP2 is an explicit alternative, never an automatic fallback. */
+ final class MelipayamakProvider implements SmsProvider
+ {
+-    public function __construct(private readonly array $config,private readonly HttpClient $http){}
+-    public function send(string $recipient,string $message):SmsResult
++    public const NORMAL_ENDPOINT='https://rest.payamak-panel.com/api/SendSMS/SendSMS';
++    public const PATTERN_ENDPOINT='https://rest.payamak-panel.com/api/SendSMS/BaseServiceNumber';
++    public const SOAP_ENDPOINT='https://api.payamak-panel.com/post/Send.asmx';
++    private const ERRORS=[
++        '-111'=>'IP درخواست‌کننده مجاز نیست.','-110'=>'استفاده از APIKey حساب به جای رمز پنل الزامی است.',
++        '-109'=>'IP مجاز API را در پنل ملی‌پیامک تنظیم کنید.','-108'=>'IP به دلیل تلاش ناموفق مسدود شده است.',
++        '-10'=>'وجود لینک در متغیرهای پترن مجاز نیست.','-7'=>'خطای خط فرستنده؛ با پشتیبانی تماس بگیرید.',
++        '-6'=>'خطای داخلی ملی‌پیامک.','-5'=>'تعداد یا محتوای متغیرها با الگوی تأییدشده یکسان نیست.',
++        '-4'=>'Body ID نامعتبر است یا پترن هنوز تأیید نشده است.','-3'=>'خط خدماتی تعریف نشده است.',
++        '-2'=>'هر درخواست پترن فقط یک گیرنده می‌پذیرد.','-1'=>'دسترسی وب‌سرویس خدماتی فعال نیست.',
++        '0'=>'نام کاربری یا APIKey معتبر نیست.','2'=>'اعتبار پنل پیامک کافی نیست.',
++        '3'=>'محدودیت روزانه ارسال.','4'=>'محدودیت حجم ارسال.','5'=>'سرشماره فرستنده معتبر نیست.',
++        '6'=>'ملی‌پیامک در حال به‌روزرسانی است.','7'=>'متن دارای کلمه فیلترشده است.',
++        '9'=>'ارسال از خط عمومی مجاز نیست.','10'=>'حساب ملی‌پیامک فعال نیست.','11'=>'پیامک ارسال نشده است.',
++        '12'=>'مدارک حساب کامل نیست.','14'=>'متن دارای لینک غیرمجاز است.','15'=>'عبارت لغو لازم در متن وجود ندارد.',
++        '16'=>'شماره گیرنده یافت نشد.','17'=>'متن پیامک خالی است.','18'=>'شماره گیرنده معتبر نیست.',
++        '19'=>'محدودیت ساعتی ارسال.','35'=>'گیرنده در فهرست مسدود مخابرات است.',
++    ];
++    public function __construct(private readonly array $config,private readonly HttpTransport $http) {}
++    public function send(string $recipient,string $message): SmsResult
+     {
+-        if(($this->config['username']??'')===''||($this->config['password']??'')==='')return new SmsResult(false,null,'configuration','نام کاربری یا رمز ملی‌پیامک تنظیم نشده است.');
+-        $endpoint=trim((string)($this->config['endpoint']??''))?:'https://rest.payamak-panel.com/api/SendSMS/SendSMS';
+-        $payload=['username'=>$this->config['username'],'password'=>$this->config['password'],'to'=>$recipient,'from'=>$this->config['sender']??'','text'=>$message,'isFlash'=>false];
+-        try{$r=$this->http->post($endpoint,$payload,[],true);}catch(\Throwable){return new SmsResult(false,null,'transport','ارتباط با ملی‌پیامک برقرار نشد.');}
+-        if($r['status']>=200&&$r['status']<300){$json=$r['json']??[];$value=$json['Value']??$json['value']??$json['messageId']??null;$ok=($json['RetStatus']??$json['status']??1);if((int)$ok===1||$value)return new SmsResult(true,$value!==null?(string)$value:null);}
+-        return new SmsResult(false,null,'provider_'.$r['status'],'پاسخ ناموفق ملی‌پیامک دریافت شد.');
++        $recipient=PatternConfig::recipient($recipient)??'';
++        if($recipient==='')return $this->fail('invalid_recipient','شماره موبایل گیرنده معتبر نیست.');
++        // The API parameter is named password, but its value is the ACCOUNT APIKey.
++        $username=trim((string)($this->config['username']??''));$key=trim((string)($this->config['api_key']??''));
++        // Legacy field may contain an APIKey entered under the old label. Never fall back to a login password by default.
++        if($key===''&&($this->config['extra']['legacy_password_is_api_key']??false)===true)$key=trim((string)($this->config['password']??''));
++        if($username===''||$key==='')return $this->fail('configuration','نام کاربری و APIKey ملی‌پیامک را در تنظیمات امن وارد کنید.');
++        $mode=$this->config['mode']??'normal';
++        if(!in_array($mode,['normal','pattern'],true))return $this->fail('configuration','نوع ارسال پیامک معتبر نیست.');
++        if($mode==='pattern'){
++            try{$id=PatternConfig::bodyId($this->config['body_id']??0);}catch(\Throwable){return $this->fail('invalid_body_id','Body ID این پترن باید عدد صحیح مثبت باشد.');}
++            try{$message=PatternConfig::text($message,isset($this->config['pattern_count'])?(int)$this->config['pattern_count']:null);}catch(\Throwable $e){return $this->fail('invalid_pattern_values',$e->getMessage());}
++            $transport=$this->config['pattern_transport']??'rest';
++            if(!in_array($transport,['rest','soap2'],true))return $this->fail('configuration','روش پترن پشتیبانی نمی‌شود.');
++            if($transport==='soap2'&&!class_exists(\DOMDocument::class))return $this->fail('configuration','برای SOAP2 افزونه DOM/XML را فعال کنید یا REST را انتخاب کنید.');
++            $payload=['username'=>$username,'password'=>$key,'text'=>$message,'to'=>$recipient,'bodyId'=>$id];
++            return $this->sendByPattern($payload,$transport);
++        }
++        return $this->sendNormal($recipient,$message,$username,$key);
+     }
++    private function sendNormal(string $recipient,string $message,string $username,string $key): SmsResult
++    {
++        if(trim($message)===''||!mb_check_encoding($message,'UTF-8')||mb_strlen($message)>2000||str_contains($message,"\0"))return $this->fail('invalid_message','متن پیامک عادی خالی یا نامعتبر است.');
++        $sender=trim((string)($this->config['sender']??''));if($sender==='')return $this->fail('configuration','سرشماره ارسال عادی ملی‌پیامک تنظیم نشده است.');
++        $endpoint=trim((string)($this->config['endpoint']??''))?:self::NORMAL_ENDPOINT;
++        // Do not forward account API keys to an arbitrary configurable URL.
++        if($endpoint!==self::NORMAL_ENDPOINT)return $this->fail('configuration','نشانی ملی‌پیامک را خالی بگذارید یا نشانی رسمی SendSMS را وارد کنید.');
++        $payload=['username'=>$username,'password'=>$key,'to'=>$recipient,'from'=>$sender,'text'=>$message,'isFlash'=>'false'];
++        return $this->request(fn()=> $this->http->post($endpoint,$payload,[],false),'normal','rest');
++    }
++    private function sendByPattern(array $payload,string $transport): SmsResult
++    {
++        if($transport==='rest')return $this->request(fn()=> $this->http->post(self::PATTERN_ENDPOINT,$payload,[],false),'pattern','rest');
++        $parts='';foreach($payload as $k=>$v)$parts.='<'.$k.'>'.htmlspecialchars((string)$v,ENT_XML1|ENT_QUOTES,'UTF-8').'</'.$k.'>';
++        $xml='<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><SendByBaseNumber2 xmlns="http://tempuri.org/">'.$parts.'</SendByBaseNumber2></soap:Body></soap:Envelope>';
++        return $this->request(fn()=> $this->http->postXml(self::SOAP_ENDPOINT,$xml,['SOAPAction: "http://tempuri.org/SendByBaseNumber2"']),'pattern','soap2');
++    }
++    private function request(callable $send,string $mode,string $transport): SmsResult
++    {
++        try{$r=$send();}
++        catch(TransportException $e){return new SmsResult(false,null,$e->kind==='timeout'?'timeout':($e->uncertain?'delivery_uncertain':'transport'),$e->uncertain?'نتیجه ارسال مشخص نیست؛ پیش از هر ارسال مجدد پنل ملی‌پیامک را بررسی کنید.':$e->getMessage(),!$e->uncertain,$e->uncertain);}
++        catch(\Throwable){return $this->fail('configuration','پیکربندی ارتباط امن با ملی‌پیامک کامل نیست.');}
++        $raw=(string)($r['raw']??'');
++        $meta=['http_status'=>(int)($r['status']??0),'transport'=>$transport,'raw'=>mb_substr(Credentials::redact($raw,$this->config),0,8192)];
++        if($meta['http_status']<200||$meta['http_status']>=300)return new SmsResult(false,null,'delivery_uncertain','پاسخ HTTP موفق دریافت نشد؛ وضعیت پیام را پیش از تکرار در پنل بررسی کنید.',false,true,$meta);
++        $status=null;
++        if($transport==='soap2')$value=$this->soapValue($raw);
++        else{
++            $json=$r['json']??json_decode($raw,true,32,JSON_BIGINT_AS_STRING);
++            if(is_array($json)){$value=$json['Value']??$json['value']??$json['RecId']??$json['recId']??$json['messageId']??$json['SendByBaseNumber2Result']??null;$status=$json['RetStatus']??$json['retStatus']??null;}
++            else $value=is_scalar($json)?$json:trim($raw);
++        }
++        // Values such as 2, 6, 10 and 35 are ERRORS, not positive receipt IDs.
++        $v=is_int($value)||is_string($value)?trim((string)$value):'';
++        if($status!==null&&(string)$status!=='1'){
++            $code=is_scalar($status)?(string)$status:'unknown';
++            return new SmsResult(false,null,'provider_'.$mode, self::ERRORS[$code]??'ملی‌پیامک درخواست را نپذیرفت.', $code==='6',false,$meta);
++        }
++        if(array_key_exists($v,self::ERRORS))return new SmsResult(false,null,'provider_'.$mode,self::ERRORS[$v],$v==='6',false,$meta);
++        // Official method-2 docs: recId has more than 15 digits. Keep it as string (no int/float loss).
++        if(preg_match('/^[1-9][0-9]{15,24}$/D',$v))return new SmsResult(true,$v,null,null,false,false,$meta);
++        return new SmsResult(false,null,'delivery_uncertain','شناسه معتبر ارسال در پاسخ وجود ندارد؛ وضعیت پیامک نیازمند بررسی است.',false,true,$meta);
++    }
++    private function soapValue(string $raw): ?string
++    {
++        if(preg_match('/<!DOCTYPE|<!ENTITY/i',$raw))return null;
++        $previous=libxml_use_internal_errors(true);
++        try{
++            $doc=new \DOMDocument();$doc->resolveExternals=false;$doc->substituteEntities=false;
++            if(!$doc->loadXML($raw,LIBXML_NONET))return null;
++            $xp=new \DOMXPath($doc);$xp->registerNamespace('s','http://schemas.xmlsoap.org/soap/envelope/');$xp->registerNamespace('m','http://tempuri.org/');
++            $nodes=$xp->query('/s:Envelope/s:Body/m:SendByBaseNumber2Response/m:SendByBaseNumber2Result');
++            return $nodes!==false&&$nodes->length===1?trim($nodes->item(0)->textContent):null;
++        }finally{libxml_clear_errors();libxml_use_internal_errors($previous);}
++    }
++    private function fail(string $code,string $message): SmsResult {return new SmsResult(false,null,$code,$message,false);}
+ }
+--- /dev/null
++++ b/app/Sms/PatternConfig.php
+@@ -0,0 +1,78 @@
++<?php
++declare(strict_types=1);
++namespace App\Sms;
++use App\Helpers;use App\Jalali;use RuntimeException;
++final class PatternConfig
++{
++    public const TYPES=[
++        'customer_confirmation'=>['key'=>'body_id_customer','fields'=>['customer_name','date','time','admin_contact'],'label'=>'تأیید نوبت مشتری'],
++        'admin_new_booking'=>['key'=>'body_id_admin','fields'=>['admin_name','customer_name','date','time'],'label'=>'نوبت جدید مدیر'],
++        'customer_cancelled'=>['key'=>'body_id_cancel','fields'=>['customer_name','tracking_code'],'label'=>'لغو نوبت مشتری'],
++        'customer_rescheduled'=>['key'=>'body_id_reschedule','fields'=>['customer_name','tracking_code','date','time'],'label'=>'تغییر زمان نوبت'],
++        'admin_reminder'=>['key'=>'body_id_reminder','fields'=>['admin_name','customer_name','date','time','minutes','tracking_code'],'label'=>'یادآوری مدیر'],
++    ];
++    public static function options(array $settings): array
++    {
++        $extra=is_array($settings['sms_extra_params']??null)?$settings['sms_extra_params']:[];
++        $mode=$extra['mode']??$settings['sms_mode']??'normal';
++        if(!is_string($mode)||!in_array($mode,['normal','pattern'],true))throw new RuntimeException('sms_mode باید normal یا pattern باشد.');
++        $transport=$extra['pattern_transport']??'rest';if(!is_string($transport)||!in_array($transport,['rest','soap2'],true))throw new RuntimeException('روش پترن باید rest یا soap2 باشد.');
++        $ids=[];foreach(self::TYPES as $type=>$s)$ids[$type]=self::bodyId($extra[$s['key']]??$settings['sms_pattern_'.$type.'_body_id']??0,true);
++        // A generic body_id never activates or overrides purpose-specific templates.
++        return ['mode'=>$mode,'transport'=>$transport,'ids'=>$ids];
++    }
++    public static function recipient(string $input): ?string
++    {
++        $input=Helpers::enNumber(trim($input));
++        if(!preg_match('/^[+0-9 ()-]+$/D',$input))return null;
++        return Helpers::normalizePhone($input);
++    }
++    public static function bodyId(mixed $id,bool $allowEmpty=false): int
++    {
++        if($allowEmpty&&in_array($id,['',null,0,'0'],true))return 0;
++        if(!is_int($id)&&!is_string($id))throw new RuntimeException('Body ID باید عدد صحیح مثبت باشد.');
++        $s=(string)$id;if(!preg_match('/^[1-9][0-9]{0,9}$/D',$s)||(int)$s>2147483647)throw new RuntimeException('Body ID باید عدد صحیح مثبت در محدوده سرویس باشد.');return (int)$s;
++    }
++    public static function validateEnabled(array $settings): void
++    {
++        if(($settings['sms_provider']??'')!=='melipayamak')return;
++        $o=self::options($settings);if($o['mode']!=='pattern'||empty($settings['sms_enabled']))return;
++        $flags=['customer_confirmation'=>'sms_customer_confirmations_enabled','admin_new_booking'=>'sms_admin_notifications_enabled','customer_cancelled'=>'sms_customer_cancellations_enabled','customer_rescheduled'=>'sms_customer_reschedules_enabled','admin_reminder'=>'sms_admin_reminder_enabled'];
++        if(!empty($settings['sms_customer_confirmations_enabled'])&&trim((string)($settings['admin_phone']??''))===''&&trim((string)($settings['sms_admin_recipient']??''))==='')throw new RuntimeException('برای پترن تأیید مشتری، شماره تماس مدیر را وارد کنید.');
++        foreach($flags as $type=>$flag)if(!empty($settings[$flag])&&$o['ids'][$type]<1)throw new RuntimeException('Body ID پترن «'.self::TYPES[$type]['label'].'» را وارد کنید.');
++    }
++    public static function values(string $type,array $a,array $settings): array
++    {
++        if(!isset(self::TYPES[$type]))throw new RuntimeException('نوع پیامک پترنی شناخته‌شده نیست.');
++        $now=Helpers::now();$start=\DateTimeImmutable::createFromFormat('!Y-m-d H:i',(string)($a['appointment_date']??'').' '.substr((string)($a['start_time']??''),0,5),$now->getTimezone());
++        if($start===false)throw new RuntimeException('زمان نوبت برای پترن معتبر نیست.');
++        $map=['customer_name'=>(string)($a['customer_name']??''),'date'=>Jalali::formatIso((string)($a['appointment_date']??'')),
++            'time'=>substr((string)($a['start_time']??''),0,5),'tracking_code'=>(string)($a['tracking_code']??''),
++            'admin_name'=>(string)($settings['admin_display_name']??'مدیر'),
++            'admin_contact'=>trim((string)($settings['admin_phone']??''))?:trim((string)($settings['sms_admin_recipient']??'')),
++            'minutes'=>Helpers::faNumber(max(1,min(1440,(int)ceil(($start->getTimestamp()-$now->getTimestamp())/60)))),
++        ];
++        return array_map(static fn($key)=>self::clean($map[$key]),self::TYPES[$type]['fields']);
++    }
++    public static function clean(string $value): string
++    {
++        if(!mb_check_encoding($value,'UTF-8')||str_contains($value,';'))throw new RuntimeException('متغیر پترن نباید شامل ; اضافی باشد و باید UTF-8 معتبر داشته باشد.');
++        $value=trim(preg_replace('/[\p{Z}\r\n\t]+/u',' ',$value)??'');
++        if($value===''||mb_strlen($value)>300||preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/',$value))throw new RuntimeException('متغیر پترن خالی، طولانی یا دارای نویسه کنترلی است.');return $value;
++    }
++    public static function text(string $text,?int $expected=null): string
++    {
++        if(mb_strlen($text)>2000)throw new RuntimeException('مقادیر پترن بیش از حد طولانی‌اند.');$values=explode(';',$text);
++        if(count($values)>20||($expected!==null&&count($values)!==$expected))throw new RuntimeException('تعداد متغیرهای پترن با ترتیب مورد انتظار سازگار نیست.');return implode(';',array_map([self::class,'clean'],$values));
++    }
++    public static function pack(int $bodyId,string $transport,string $text,int $count): string
++    {return json_encode(['_booking_sms'=>1,'mode'=>'pattern','provider'=>'melipayamak','body_id'=>$bodyId,'transport'=>$transport,'count'=>$count,'text'=>self::text($text,$count)],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);}
++    public static function unpack(string $message): ?array
++    {
++        if(!str_starts_with($message,'{"_booking_sms":'))return null;
++        $p=json_decode($message,true,16,JSON_THROW_ON_ERROR);
++        if(($p['_booking_sms']??null)!==1||($p['mode']??'')!=='pattern'||($p['provider']??'')!=='melipayamak'||!in_array($p['transport']??'',['rest','soap2'],true)||!is_int($p['count']??null)||$p['count']<1||$p['count']>20||!is_string($p['text']??null))throw new RuntimeException('محتوای ذخیره‌شده صف پترن معتبر نیست.');
++        // Retain an unconfigured ID as 0 so Provider reports invalid_body_id, never a fallback.
++        $p['body_id']=self::bodyId($p['body_id']??0,true);self::text($p['text'],$p['count']);return $p;
++    }
++}
+--- /dev/null
++++ b/app/Sms/ResponseLog.php
+@@ -0,0 +1,18 @@
++<?php
++declare(strict_types=1);
++namespace App\Sms;
++/** Protected diagnostic response, never the request/credentials; logging cannot change delivery outcome. */
++final class ResponseLog
++{
++    public static function append(int $logId,SmsResult $result,array $config): void
++    {
++        try{
++            $dir=dirname(__DIR__,2).'/storage/logs';if(!is_dir($dir))mkdir($dir,0700,true);
++            $record=['time'=>gmdate(DATE_ATOM),'sms_log_id'=>$logId,'provider'=>(string)($config['provider']??''),'success'=>$result->success,'error_code'=>$result->errorCode,'uncertain'=>$result->uncertain,'response'=>$result->response];
++            if(is_array($record['response'])&&isset($record['response']['raw']))$record['response']['raw']=Credentials::redact((string)$record['response']['raw'],$config);
++            $line=json_encode($record,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR)."\n";
++            $path=$dir.'/sms-provider-'.date('Y-m-d').'.jsonl';$fh=fopen($path,'ab');if(!$fh)return;
++            @chmod($path,0600);if(flock($fh,LOCK_EX)){fwrite($fh,$line);fflush($fh);flock($fh,LOCK_UN);}fclose($fh);
++        }catch(\Throwable){/* Sending must not be retried merely because diagnostic logging failed. */}
++    }
++}
+--- a/app/Sms/SmsResult.php
++++ b/app/Sms/SmsResult.php
+@@ -1,14 +1,19 @@
+ <?php
+ declare(strict_types=1);
+-
+ namespace App\Sms;
+-
+ final class SmsResult
+ {
+     public function __construct(
+         public readonly bool $success,
+-        public readonly ?string $messageId = null,
+-        public readonly ?string $errorCode = null,
+-        public readonly ?string $errorMessage = null,
++        public readonly ?string $messageId=null,
++        public readonly ?string $errorCode=null,
++        public readonly ?string $errorMessage=null,
++        public readonly bool $retryable=true,
++        public readonly bool $uncertain=false,
++        public readonly ?array $response=null,
+     ) {}
++    public static function transportFailure(TransportException $e): self
++    {
++        return new self(false,null,$e->kind==='timeout'?'timeout':($e->uncertain?'delivery_uncertain':'transport'),$e->uncertain?'نتیجه ارسال مشخص نیست؛ پیش از تکرار پنل سرویس‌دهنده را بررسی کنید.':$e->getMessage(),!$e->uncertain,$e->uncertain);
++    }
+ }
+--- /dev/null
++++ b/app/Sms/TransportException.php
+@@ -0,0 +1,8 @@
++<?php
++declare(strict_types=1);
++namespace App\Sms;
++final class TransportException extends \RuntimeException
++{
++    public function __construct(public readonly string $kind,public readonly bool $uncertain=false)
++    { parent::__construct($kind==='timeout'?'مهلت ارتباط با سرویس پیامک پایان یافت.':'ارتباط امن با سرویس پیامک برقرار نشد.'); }
++}
+--- a/app/SmsService.php
++++ b/app/SmsService.php
+@@ -4,6 +4,9 @@
+ namespace App;
+ 
+ use App\Sms\ProviderFactory;
++use App\Sms\PatternConfig;
++use App\Sms\Credentials;
++use App\Sms\ResponseLog;
+ use PDO;
+ use RuntimeException;
+ 
+@@ -11,7 +14,7 @@
+ {
+     public const CUSTOMER_TEMPLATE = '[نام مشتری] عزیز، نوبت شما برای تاریخ [تاریخ] در ساعت [ساعت] ثبت و تأیید شد. جهت هماهنگی: [شماره تلفن ادمین]';
+     public const ADMIN_TEMPLATE = '[نام ادمین] عزیز، نوبت مشتری شما در تاریخ [تاریخ] ثبت شد. لطفاً در پنل مدیریت تأیید نهایی کنید.';
+-    public const CANCELLED_TEMPLATE = '[نام مشتری] عزیز، نوبت شما با کد [کد پیگیری] لغو شد. علت: [علت]';
++    public const CANCELLED_TEMPLATE = '[نام مشتری] عزیز، نوبت شما با کد [کد پیگیری] لغو شد.';
+     public const RESCHEDULED_TEMPLATE = '[نام مشتری] عزیز، زمان نوبت شما با کد [کد پیگیری] به تاریخ [تاریخ] ساعت [ساعت] تغییر کرد.';
+     public const ADMIN_REMINDER_TEMPLATE = '[نام ادمین] عزیز، یادآوری نوبت [نام مشتری] در تاریخ [تاریخ] ساعت [ساعت]؛ حدود [دقایق یادآوری] دقیقه دیگر. کد: [کد پیگیری]';
+ 
+@@ -20,7 +23,7 @@
+         $appointment=self::appointment($appointmentId);
+         $recipients=self::adminRecipients();
+         $enabled=(bool)Settings::get('sms_enabled',false)&&(bool)Settings::get('sms_admin_notifications_enabled',true)&&!empty($recipients);
+-        $message=self::render((string)Settings::get('sms_admin_template',self::ADMIN_TEMPLATE),$appointment);
++        $message=self::prepareMessage('admin_new_booking',$appointment,(string)Settings::get('sms_admin_template',self::ADMIN_TEMPLATE));
+         $results=[];
+         foreach($recipients as$i=>$phone){
+             $results[]=self::queueAndSend(
+@@ -35,7 +38,7 @@
+     {
+         $appointment=self::appointment($appointmentId);
+         if($appointment['status']!=='confirmed')throw new RuntimeException('پیام تأیید فقط برای نوبت تأییدشده ارسال می‌شود.');
+-        $message=self::render((string)Settings::get('sms_customer_template',self::CUSTOMER_TEMPLATE),$appointment);
++        $message=self::prepareMessage('customer_confirmation',$appointment,(string)Settings::get('sms_customer_template',self::CUSTOMER_TEMPLATE));
+         return self::queueAndSend(
+             $appointmentId,(int)$appointment['customer_id'],'customer_confirmation',
+             'appointment:'.$appointmentId.':customer_confirmation',(string)$appointment['phone'],$message,(bool)Settings::get('sms_enabled',false)&&(bool)Settings::get('sms_customer_confirmations_enabled',true)
+@@ -46,7 +49,7 @@
+     {
+         $appointment=self::appointment($appointmentId);
+         if($appointment['status']!=='cancelled')throw new RuntimeException('پیام لغو فقط برای نوبت لغوشده ارسال می‌شود.');
+-        $message=self::render((string)Settings::get('sms_customer_cancelled_template',self::CANCELLED_TEMPLATE),$appointment);
++        $message=self::prepareMessage('customer_cancelled',$appointment,(string)Settings::get('sms_customer_cancelled_template',self::CANCELLED_TEMPLATE));
+         $suffix=$eventKey!==''?substr(hash('sha256',$eventKey),0,16):substr(hash('sha256',(string)$appointment['status_updated_at']),0,16);
+         return self::queueAndSend($appointmentId,(int)$appointment['customer_id'],'customer_cancelled','appointment:'.$appointmentId.':customer_cancelled:'.$suffix,(string)$appointment['phone'],$message,(bool)Settings::get('sms_enabled',false)&&(bool)Settings::get('sms_customer_cancellations_enabled',false));
+     }
+@@ -55,7 +58,7 @@
+     {
+         $appointment=self::appointment($appointmentId);
+         if(in_array($appointment['status'],['rejected','cancelled','expired'],true))throw new RuntimeException('برای نوبت غیرفعال پیام تغییر زمان ارسال نمی‌شود.');
+-        $message=self::render((string)Settings::get('sms_customer_rescheduled_template',self::RESCHEDULED_TEMPLATE),$appointment);
++        $message=self::prepareMessage('customer_rescheduled',$appointment,(string)Settings::get('sms_customer_rescheduled_template',self::RESCHEDULED_TEMPLATE));
+         $suffix=substr(hash('sha256',$eventKey),0,16);
+         return self::queueAndSend($appointmentId,(int)$appointment['customer_id'],'customer_rescheduled','appointment:'.$appointmentId.':customer_rescheduled:'.$suffix,(string)$appointment['phone'],$message,(bool)Settings::get('sms_enabled',false)&&(bool)Settings::get('sms_customer_reschedules_enabled',false));
+     }
+@@ -71,7 +74,7 @@
+         foreach($stmt->fetchAll()as$row){
+             try{
+                 $appointment=self::appointment((int)$row['id']);$slot=$appointment['appointment_date'].' '.substr((string)$appointment['start_time'],0,5);
+-                $message=self::render((string)Settings::get('sms_admin_reminder_template',self::ADMIN_REMINDER_TEMPLATE),$appointment);
++                $message=self::prepareMessage('admin_reminder',$appointment,(string)Settings::get('sms_admin_reminder_template',self::ADMIN_REMINDER_TEMPLATE));
+                 foreach($recipients as$i=>$phone){
+                     $result=self::queueAndSend((int)$appointment['id'],(int)$appointment['customer_id'],'admin_reminder','appointment:'.$appointment['id'].':admin_reminder:'.$slot.':'.($i+1),$phone,$message,true);
+                     if(empty($result['duplicate']))$queued++;
+@@ -81,10 +84,11 @@
+         return$queued;
+     }
+ 
+-    public static function retry(int $logId): array
+-    {
+-        $stmt=Database::connection()->prepare("SELECT l.status,l.purpose,l.idempotency_key,a.id appointment_id,a.status appointment_status,a.appointment_date,a.start_time FROM sms_logs l LEFT JOIN appointments a ON a.id=l.appointment_id WHERE l.id=:id");$stmt->execute(['id'=>$logId]);$log=$stmt->fetch();
++    public static function retry(int $logId,bool $confirmUncertain=false): array
++    {
++        $stmt=Database::connection()->prepare("SELECT l.status,l.error_code,l.purpose,l.idempotency_key,a.id appointment_id,a.status appointment_status,a.appointment_date,a.start_time FROM sms_logs l LEFT JOIN appointments a ON a.id=l.appointment_id WHERE l.id=:id");$stmt->execute(['id'=>$logId]);$log=$stmt->fetch();
+         if(!$log)throw new RuntimeException('لاگ پیامک پیدا نشد.');
++        if(self::isUncertain($log)&&!$confirmUncertain)throw new RuntimeException('نتیجه قبلی نامشخص است؛ ابتدا پنل ملی‌پیامک را بررسی و خطر ارسال تکراری را صریحاً تأیید کنید.');
+         if(!in_array($log['status'],['failed','queued'],true))throw new RuntimeException('فقط پیامک ناموفق یا در صف قابل تلاش مجدد است.');
+         if($log['purpose']==='customer_confirmation'&&$log['appointment_status']!=='confirmed')throw new RuntimeException('ارسال پیام تأیید برای نوبت تأییدنشده مجاز نیست.');
+         if($log['purpose']==='customer_cancelled'&&$log['appointment_status']!=='cancelled')throw new RuntimeException('وضعیت نوبت دیگر لغوشده نیست.');
+@@ -92,24 +96,25 @@
+             $expected='appointment:'.$log['appointment_id'].':admin_reminder:'.$log['appointment_date'].' '.substr((string)$log['start_time'],0,5);
+             if($log['appointment_status']!=='confirmed'||!str_starts_with((string)$log['idempotency_key'],$expected))throw new RuntimeException('زمان یا وضعیت نوبت تغییر کرده و این یادآوری منسوخ است.');
+         }
+-        if(!(bool)Settings::get('sms_enabled',false))throw new RuntimeException('ابتدا ارسال پیامک را در تنظیمات فعال کنید.');
++        if($log['purpose']!=='manual'&&!(bool)Settings::get('sms_enabled',false))throw new RuntimeException('ابتدا ارسال پیامک را در تنظیمات فعال کنید.');
+         return self::dispatch($logId,true);
+     }
+ 
+     public static function runDueRetries(int $limit=20): int
+     {
++        if(!(bool)Settings::get('sms_enabled',false))return 0;
+         $limit=max(1,min(100,$limit));$now=date('Y-m-d H:i:s');
+         $stale=Helpers::now()->modify('-5 minutes')->format('Y-m-d H:i:s');
+-        $query=Database::connection()->prepare("SELECT id FROM sms_logs WHERE attempt_count<max_attempts AND ((status IN ('failed','queued') AND (next_retry_at IS NULL OR next_retry_at<=:now)) OR (status='sending' AND last_attempt_at<=:stale)) ORDER BY created_at LIMIT $limit");
++        $query=Database::connection()->prepare("SELECT id FROM sms_logs WHERE purpose<>'manual' AND ((attempt_count<max_attempts AND (status='queued' OR (status='failed' AND next_retry_at IS NOT NULL AND next_retry_at<=:now))) OR (status='sending' AND last_attempt_at<=:stale)) ORDER BY created_at LIMIT $limit");
+         $query->execute(['now'=>$now,'stale'=>$stale]);$rows=$query->fetchAll();
+         $processed=0;foreach($rows as$row){try{self::dispatch((int)$row['id']);$processed++;}catch(\Throwable){}}
+         return $processed;
+     }
+ 
+-    private static function queueAndSend(int $appointmentId,int $customerId,string $purpose,string $key,string $recipient,string $message,bool $enabled):array
++    private static function queueAndSend(?int $appointmentId,?int $customerId,string $purpose,string $key,string $recipient,string $message,bool $enabled,int $maxAttempts=0):array
+     {
+         $now=date('Y-m-d H:i:s');$max=max(1,min(10,(int)Settings::get('sms_max_attempts',3)));$provider=trim((string)Settings::get('sms_provider',''));
+-        $status=$enabled?'queued':'disabled';
++        $status=$enabled?'queued':'disabled';if($maxAttempts>0)$max=$maxAttempts;
+         $stmt=Database::connection()->prepare('INSERT INTO sms_logs(appointment_id,customer_id,purpose,idempotency_key,provider,recipient,message,status,attempt_count,max_attempts,created_at,updated_at) VALUES(:appointment,:customer,:purpose,:key,:provider,:recipient,:message,:status,0, :max,:now,:now) ON DUPLICATE KEY UPDATE id=id');
+         $stmt->execute(['appointment'=>$appointmentId,'customer'=>$customerId,'purpose'=>$purpose,'key'=>$key,'provider'=>$provider?:null,'recipient'=>$recipient,'message'=>$message,'status'=>$status,'max'=>$max,'now'=>$now]);
+         $find=Database::connection()->prepare('SELECT id,status FROM sms_logs WHERE idempotency_key=:key');$find->execute(['key'=>$key]);$row=$find->fetch();
+@@ -123,6 +128,16 @@
+     {
+         $claimed=Database::transaction(function(PDO $pdo)use($logId,$force):?array{
+             $stmt=$pdo->prepare('SELECT * FROM sms_logs WHERE id=:id');$stmt->execute(['id'=>$logId]);$row=$stmt->fetch();if(!$row)throw new RuntimeException('لاگ پیامک پیدا نشد.');
++            if($row['status']==='sent')return ['_skip'=>'sent'];
++            if($row['status']==='disabled')return ['_skip'=>'disabled'];
++            if($row['purpose']!=='manual'&&!(bool)Settings::get('sms_enabled',false))return ['_skip'=>$row['status']];
++            if($row['status']==='sending'){
++                if(!empty($row['last_attempt_at'])&&$row['last_attempt_at']>Helpers::now()->modify('-5 minutes')->format('Y-m-d H:i:s'))return ['_skip'=>'sending'];
++                $pdo->prepare("UPDATE sms_logs SET status='failed',error_code='delivery_uncertain',error_message='پردازش قبلی قطع شده؛ وضعیت ارسال را در پنل سرویس‌دهنده بررسی کنید.',next_retry_at=NULL,updated_at=:now WHERE id=:id")->execute(['now'=>date('Y-m-d H:i:s'),'id'=>$logId]);
++                return ['_skip'=>'failed'];
++            }
++            if(!$force&&$row['status']==='failed'&&empty($row['next_retry_at']))return ['_skip'=>'failed'];
++
+             if(in_array($row['purpose'],['customer_confirmation','customer_cancelled','admin_reminder'],true)){
+                 $appointment=$pdo->prepare('SELECT id,status,appointment_date,start_time FROM appointments WHERE id=:id');$appointment->execute(['id'=>$row['appointment_id']]);$current=$appointment->fetch();$relevant=(bool)$current;
+                 if($row['purpose']==='customer_confirmation')$relevant=$relevant&&$current['status']==='confirmed';
+@@ -131,7 +146,6 @@
+                 if(!$relevant){$pdo->prepare("UPDATE sms_logs SET status='disabled',error_code='obsolete',error_message='زمان یا وضعیت نوبت تغییر کرده است.',next_retry_at=NULL,updated_at=:now WHERE id=:id")->execute(['now'=>date('Y-m-d H:i:s'),'id'=>$logId]);return['_skip'=>'disabled'];}
+             }
+             if($row['status']==='sent')return ['_skip'=>'sent'];
+-            if($row['status']==='sending'&&!empty($row['last_attempt_at'])&&$row['last_attempt_at']>Helpers::now()->modify('-5 minutes')->format('Y-m-d H:i:s'))return ['_skip'=>'sending'];
+             if((int)$row['attempt_count']>=(int)$row['max_attempts'])throw new RuntimeException('حداکثر تعداد تلاش ارسال انجام شده است.');
+             if(!$force&&!empty($row['next_retry_at'])&&$row['next_retry_at']>date('Y-m-d H:i:s'))throw new RuntimeException('زمان تلاش مجدد این پیامک هنوز نرسیده است.');
+             $pdo->prepare("UPDATE sms_logs SET status='sending',attempt_count=attempt_count+1,last_attempt_at=:now,updated_at=:now WHERE id=:id")->execute(['now'=>date('Y-m-d H:i:s'),'id'=>$logId]);
+@@ -139,16 +153,31 @@
+         },true);
+         if(isset($claimed['_skip']))return ['status'=>$claimed['_skip'],'duplicate'=>true,'log_id'=>$logId];
+ 
+-        try{$result=ProviderFactory::make(self::providerConfig())->send((string)$claimed['recipient'],(string)$claimed['message']);}
+-        catch(\Throwable$exception){$result=new \App\Sms\SmsResult(false,null,'configuration',self::safeError($exception->getMessage()));}
++        $config=self::providerConfig();
++        try{
++            $storedProvider=trim((string)($claimed['provider']??''));
++            if($storedProvider!==''&&$storedProvider!==$config['provider'])throw new RuntimeException('سرویس‌دهنده صف با تنظیمات فعلی متفاوت است؛ برای جلوگیری از ارسال اشتباه متوقف شد.');
++            $config['mode']='normal';$config['body_id']=0;$message=(string)$claimed['message'];
++            $snapshot=PatternConfig::unpack($message);
++            if($snapshot!==null){
++                if($config['provider']!=='melipayamak')throw new RuntimeException('پترن ذخیره‌شده فقط با ملی‌پیامک ارسال می‌شود.');
++                $config['mode']='pattern';$config['body_id']=$snapshot['body_id'];$config['pattern_transport']=$snapshot['transport'];$config['pattern_count']=$snapshot['count'];$message=$snapshot['text'];
++            }elseif($claimed['purpose']==='customer_cancelled'){
++                // Old queued normal cancellation texts may include private reasons; never forward them.
++                $a=self::appointment((int)$claimed['appointment_id']);
++                $message=self::render(self::cancellationTemplate((string)Settings::get('sms_customer_cancelled_template',self::CANCELLED_TEMPLATE)),$a);
++            }
++            $result=ProviderFactory::make($config)->send((string)$claimed['recipient'],$message);
++        }catch(\Throwable){$result=new \App\Sms\SmsResult(false,null,'configuration','تنظیمات یا محتوای ذخیره‌شده پیامک معتبر نیست؛ تنظیمات سرویس و پترن را بررسی کنید.',false);}
++        ResponseLog::append($logId,$result,$config);
+         $now=date('Y-m-d H:i:s');
+         if($result->success){
+             Database::connection()->prepare("UPDATE sms_logs SET status='sent',provider_message_id=:provider_id,error_code=NULL,error_message=NULL,next_retry_at=NULL,updated_at=:now WHERE id=:id")->execute(['provider_id'=>$result->messageId,'now'=>$now,'id'=>$logId]);
+             return ['status'=>'sent','duplicate'=>false,'log_id'=>$logId];
+         }
+-        $next=null;if((int)$claimed['attempt_count']<(int)$claimed['max_attempts'])$next=Helpers::now()->modify('+'.min(60,2**(int)$claimed['attempt_count']).' minutes')->format('Y-m-d H:i:s');
+-        Database::connection()->prepare("UPDATE sms_logs SET status='failed',error_code=:code,error_message=:error,next_retry_at=:next,updated_at=:now WHERE id=:id")->execute(['code'=>mb_substr((string)($result->errorCode??'provider_error'),0,80),'error'=>self::safeError((string)($result->errorMessage??'ارسال پیامک ناموفق بود.')),'next'=>$next,'now'=>$now,'id'=>$logId]);
+-        return ['status'=>'failed','duplicate'=>false,'log_id'=>$logId];
++        $next=null;if($result->retryable&&!$result->uncertain&&$claimed['purpose']!=='manual'&&(int)$claimed['attempt_count']<(int)$claimed['max_attempts'])$next=Helpers::now()->modify('+'.min(60,2**(int)$claimed['attempt_count']).' minutes')->format('Y-m-d H:i:s');
++        Database::connection()->prepare("UPDATE sms_logs SET status='failed',error_code=:code,error_message=:error,next_retry_at=:next,updated_at=:now WHERE id=:id")->execute(['code'=>mb_substr((string)($result->uncertain&&$result->errorCode!=='timeout'?'delivery_uncertain':($result->errorCode??'provider_error')),0,80),'error'=>self::safeError((string)($result->errorMessage??'ارسال پیامک ناموفق بود.')),'next'=>$next,'now'=>$now,'id'=>$logId]);
++        return ['status'=>'failed','duplicate'=>false,'log_id'=>$logId,'error_code'=>$result->errorCode,'message'=>self::safeError((string)$result->errorMessage),'uncertain'=>$result->uncertain];
+     }
+ 
+     /**
+@@ -168,6 +197,51 @@
+         return $recipients;
+     }
+ 
++    public static function deliveryLabel(string $message): string
++    {
++        try{$p=PatternConfig::unpack($message);return $p===null?'عادی':('پترن '.($p['transport']==='soap2'?'SOAP2':'REST').' · Body ID '.$p['body_id']);}
++        catch(\Throwable){return 'محتوای صف نیازمند بررسی';}
++    }
++    public static function isUncertain(array $log): bool
++    { return in_array($log['error_code']??'',['timeout','delivery_uncertain'],true); }
++
++    public static function cancellationTemplate(string $template): string
++    {
++        // Existing customizable template is retained in settings; unsafe reason-bearing template is not sent.
++        return str_contains($template,'[علت]') ? self::CANCELLED_TEMPLATE : $template;
++    }
++
++    private static function renderPatternValues(string $type,array $appointment): string
++    { return implode(';',PatternConfig::values($type,$appointment,Settings::all())); }
++
++    private static function prepareMessage(string $type,array $appointment,string $template): string
++    {
++        if($type==='customer_cancelled')$template=self::cancellationTemplate($template);
++        if((string)Settings::get('sms_provider','')==='melipayamak'){
++            $o=PatternConfig::options(Settings::all());
++            if($o['mode']==='pattern')return PatternConfig::pack($o['ids'][$type],$o['transport'],self::renderPatternValues($type,$appointment),count(PatternConfig::TYPES[$type]['fields']));
++        }
++        return self::render($template,$appointment);
++    }
++
++    public static function sendTest(string $recipient,string $mode,mixed $bodyId,string $text,string $nonce,string $transport='rest',?int $expected=null): array
++    {
++        $recipient=PatternConfig::recipient($recipient)??'';
++        if($recipient==='')throw new RuntimeException('شماره گیرنده معتبر نیست.');
++        if(!in_array($mode,['normal','pattern'],true)||!in_array($transport,['rest','soap2'],true))throw new RuntimeException('روش تست معتبر نیست.');
++        if(!preg_match('/^[a-f0-9]{32}$/D',$nonce))throw new RuntimeException('شناسه یکتای تست معتبر نیست؛ صفحه را تازه کنید.');
++        if($mode==='pattern'){
++            if(Settings::get('sms_provider','')!=='melipayamak')throw new RuntimeException('برای تست پترن، سرویس‌دهنده ملی‌پیامک را انتخاب کنید.');
++            $id=PatternConfig::bodyId($bodyId);$text=PatternConfig::text($text,$expected);
++            $text=PatternConfig::pack($id,$transport,$text,count(explode(';',$text)));
++        }else{
++            $text=trim($text);if($text===''||mb_strlen($text)>1000)throw new RuntimeException('متن تست باید بین ۱ تا ۱۰۰۰ نویسه باشد.');
++            if(str_starts_with($text,'{"_booking_sms":'))throw new RuntimeException('متن تست عادی نباید قالب داخلی صف باشد.');
++        }
++        // Explicit owner/manager test works with global SMS off, but never auto-retries (max_attempts=1).
++        return self::queueAndSend(null,null,'manual','sms-test:'.(string)Auth::id().':'.$nonce,$recipient,$text,true,1);
++    }
++
+     private static function providerConfig():array
+     {
+         $extra=Settings::get('sms_extra_params',[]);if(!is_array($extra))$extra=[];
+@@ -190,15 +264,14 @@
+         $values=[
+             '[نام مشتری]'=>$appointment['customer_name'],'[تاریخ]'=>Jalali::formatIso($appointment['appointment_date']),
+             '[ساعت]'=>substr((string)$appointment['start_time'],0,5),'[شماره تلفن ادمین]'=>$adminContact,
+-            '[نام ادمین]'=>(string)Settings::get('admin_display_name','مدیر'),'[کد پیگیری]'=>$appointment['tracking_code'],'[دقایق یادآوری]'=>Helpers::faNumber(max(1,min(1440,(int)Settings::get('sms_admin_reminder_minutes',30)))),'[علت]'=>trim((string)($appointment['status_reason']??''))?:'طبق هماهنگی',
++            '[نام ادمین]'=>(string)Settings::get('admin_display_name','مدیر'),'[کد پیگیری]'=>$appointment['tracking_code'],'[دقایق یادآوری]'=>Helpers::faNumber(max(1,min(1440,(int)Settings::get('sms_admin_reminder_minutes',30)))),'[علت]'=>'',
+         ];
+         return mb_substr(strtr(trim($template),$values),0,1000);
+     }
+ 
+     private static function safeError(string $message):string
+     {
+-        $secrets=[(string)Settings::get('sms_api_key',''),(string)Settings::get('sms_password','')];
+-        foreach($secrets as$secret)if($secret!=='')$message=str_replace($secret,'[secret]',$message);
++        $message=Credentials::redact($message,self::providerConfig());
+         return mb_substr(preg_replace('/https?:\/\/\S+/u','[endpoint]',$message)??'خطای داخلی سرویس‌دهنده',0,500);
+     }
+ }
+--- /dev/null
++++ b/tests/fixtures/http_simulated_provider.php
+@@ -0,0 +1,20 @@
++<?php
++declare(strict_types=1);
++namespace App\Sms;
++// FOR A DISPOSABLE COPY ONLY: replace its app/Sms/ProviderFactory.php explicitly.
++// Never replace the real project's factory. This fixture cannot send network requests.
++if(getenv('APP_ENV')!=='sms-test'||!str_starts_with((string)getenv('DB_NAME'),'booking_test_')){http_response_code(404);exit;}
++final class TestTransport implements HttpTransport
++{
++    public function post(string $url,array $payload,array $headers=[],bool $json=true):array
++    {
++        $value=($payload['bodyId']??0)===99999?'-4':'1234567890123456789';
++        return ['status'=>200,'json'=>['RetStatus'=>1,'Value'=>$value],'raw'=>json_encode(['RetStatus'=>1,'Value'=>$value])];
++    }
++    public function postXml(string $url,string $xml,array $headers=[]):array
++    {return ['status'=>200,'raw'=>'<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><SendByBaseNumber2Response xmlns="http://tempuri.org/"><SendByBaseNumber2Result>1234567890123456789</SendByBaseNumber2Result></SendByBaseNumber2Response></s:Body></s:Envelope>'];}
++}
++final class ProviderFactory
++{
++    public static function make(array $config):SmsProvider{return new MelipayamakProvider($config,new TestTransport());}
++}
+--- /dev/null
++++ b/tests/fixtures/sms_concurrency_worker.php
+@@ -0,0 +1,10 @@
++<?php
++declare(strict_types=1);
++if(PHP_SAPI!=='cli'||!preg_match('/^booking_test_[a-z0-9_]+$/D',(string)getenv('DB_NAME'))){http_response_code(404);exit;}
++require dirname(__DIR__,2).'/scripts/mysql-bootstrap.php';
++require dirname(__DIR__,2).'/app/bootstrap.php';
++require __DIR__.'/sms_fake_factory.php';
++$path=(string)($argv[2]??'');if(dirname($path)!==realpath(dirname(__DIR__,2).'/storage/logs')||!str_starts_with(basename($path),'sms-concurrency-'))throw new RuntimeException('Invalid test counter');
++App\Sms\ProviderFactory::make([]);
++App\Sms\ProviderFactory::$http->onCall=static function()use($path):void{file_put_contents($path,"send\n",FILE_APPEND|LOCK_EX);usleep(300000);};
++echo json_encode(App\SmsService::notifyCustomerConfirmed((int)($argv[1]??0)),JSON_THROW_ON_ERROR);
+--- /dev/null
++++ b/tests/fixtures/sms_fake_factory.php
+@@ -0,0 +1,26 @@
++<?php
++declare(strict_types=1);
++namespace App\Sms;
++if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
++/** Only required by the isolated CLI integration test BEFORE the real factory is autoloaded. */
++final class QueueFakeHttp implements HttpTransport
++{
++    public array $calls=[];public mixed $next=null;public mixed $onCall=null;
++    public function post(string $url,array $payload,array $headers=[],bool $json=true):array
++    {
++        $this->calls[]=compact('url','payload','headers','json');if($this->onCall!==null)($this->onCall)();$next=$this->next;$this->next=null;
++        if($next instanceof \Throwable)throw $next;
++        $value=$next??'1234567890123456789';
++        return ['status'=>200,'json'=>['RetStatus'=>1,'Value'=>(string)$value],'raw'=>json_encode(['RetStatus'=>1,'Value'=>(string)$value])];
++    }
++    public function postXml(string $url,string $xml,array $headers=[]):array
++    {
++        $this->calls[]=compact('url','xml','headers');return ['status'=>200,'raw'=>'<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><SendByBaseNumber2Response xmlns="http://tempuri.org/"><SendByBaseNumber2Result>1234567890123456789</SendByBaseNumber2Result></SendByBaseNumber2Response></s:Body></s:Envelope>'];
++    }
++}
++final class ProviderFactory
++{
++    public static ?QueueFakeHttp $http=null;
++    public static function make(array $config):SmsProvider
++    {self::$http??=new QueueFakeHttp();return new MelipayamakProvider($config,self::$http);}
++}
+--- /dev/null
++++ b/tests/sms_http_transport_regression.php
+@@ -0,0 +1,45 @@
++<?php
++declare(strict_types=1);
++namespace App\Sms {
++    // Namespace function doubles exercise real HttpClient code without any network I/O.
++    function gethostbynamel(string $h): array|false {return $GLOBALS['fake_ips']??['8.8.8.8'];}
++    function curl_init(string $url): object {return (object)['url'=>$url];}
++    function curl_setopt_array($ch,array $options): bool {$GLOBALS['curl_options']=$options;return true;}
++    function curl_exec($ch): bool {
++        if(!empty($GLOBALS['curl_errno']))return false;
++        foreach($GLOBALS['curl_chunks']??['{"RetStatus":1,"Value":"1234567890123456789"}'] as $chunk)if(($GLOBALS['curl_options'][CURLOPT_WRITEFUNCTION])($ch,$chunk)===0)return false;
++        return true;
++    }
++    function curl_getinfo($ch,int $info): int {return 200;}
++    function curl_errno($ch): int {return $GLOBALS['curl_errno']??0;}
++    function curl_close($ch): void {}
++}
++namespace {
++    if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
++    require dirname(__DIR__).'/scripts/mysql-bootstrap.php';
++    $n=0;function transportCheck(bool $ok,string $label):void{global $n;if(!$ok)throw new RuntimeException('FAIL: '.$label);echo 'PASS: '.$label.PHP_EOL;$n++;}
++    $h=new App\Sms\HttpClient(12);$r=$h->post('https://rest.payamak-panel.com/api/SendSMS/BaseServiceNumber',['text'=>'علی رضایی;۱۴:۳۰','password'=>'FAKE_KEY'],[],false);$o=$GLOBALS['curl_options'];
++    transportCheck($o[CURLOPT_SSL_VERIFYHOST]===2&&$o[CURLOPT_SSL_VERIFYPEER]===true,'TLS peer/host verification never disabled');
++    transportCheck($o[CURLOPT_FOLLOWLOCATION]===false&&$o[CURLOPT_PROTOCOLS]===CURLPROTO_HTTPS&&$o[CURLOPT_PROXY]==='','HTTPS only, redirects/proxies disabled');
++    transportCheck($o[CURLOPT_RESOLVE]===['rest.payamak-panel.com:443:8.8.8.8'],'validated DNS IP pinned against rebinding');
++    transportCheck($o[CURLOPT_TIMEOUT]===12&&$o[CURLOPT_CONNECTTIMEOUT]===5,'configured connect/read timeout');
++    parse_str($o[CURLOPT_POSTFIELDS],$form);transportCheck($form['text']==='علی رضایی;۱۴:۳۰'&&$form['password']==='FAKE_KEY','actual http_build_query round-trip UTF-8 and delimiters');
++    transportCheck(str_contains($o[CURLOPT_HTTPHEADER][0],'application/x-www-form-urlencoded'),'real form content type');
++    transportCheck($r['status']===200&&$r['json']['Value']==='1234567890123456789','real bounded response parser');
++    $h->post('https://example.com/',['message'=>'سلام']);$o=$GLOBALS['curl_options'];transportCheck(json_decode($o[CURLOPT_POSTFIELDS],true)['message']==='سلام','generic JSON sending contract unchanged');
++    $h->postXml('https://api.payamak-panel.com/post/Send.asmx','<test/>',['SOAPAction: "test"']);transportCheck($GLOBALS['curl_options'][CURLOPT_POSTFIELDS]==='<test/>'&&str_contains($GLOBALS['curl_options'][CURLOPT_HTTPHEADER][0],'text/xml'),'SOAP XML content type and exact body');
++    foreach(['http://example.com','https://user:password@example.com/','https://localhost/','https://127.0.0.1/','https://[::1]/'] as $url){$rejected=false;try{$h->post($url,[]);}catch(Throwable){$rejected=true;}transportCheck($rejected,'unsafe URL blocked: '.parse_url($url,PHP_URL_HOST));}
++    $GLOBALS['fake_ips']=['8.8.8.8','10.0.0.1'];$rejected=false;try{$h->post('https://example.com',[]);}catch(Throwable){$rejected=true;}transportCheck($rejected,'mixed public/private DNS response rejected');$GLOBALS['fake_ips']=['8.8.8.8'];
++    $rejected=false;try{$h->post('https://example.com',[],["X-Test: a\r\nInjected: yes"]);}catch(Throwable){$rejected=true;}transportCheck($rejected,'header injection blocked');
++    foreach(['100.100.100.200','224.0.0.1','198.18.0.1','192.0.0.1','192.0.2.1','169.254.169.254'] as $ip){$GLOBALS['fake_ips']=[$ip];$rejected=false;try{$h->post('https://example.com',[]);}catch(Throwable){$rejected=true;}transportCheck($rejected,'non-global/reserved/multicast address blocked: '.$ip);}$GLOBALS['fake_ips']=['8.8.8.8'];
++    $GLOBALS['curl_errno']=CURLE_OPERATION_TIMEDOUT;try{$h->post('https://example.com',[]);throw new RuntimeException('missing error');}catch(App\Sms\TransportException $e){transportCheck($e->kind==='timeout'&&$e->uncertain,'timeout classified conservatively');}
++    $GLOBALS['curl_errno']=CURLE_COULDNT_CONNECT;try{$h->post('https://example.com',[]);throw new RuntimeException('missing error');}catch(App\Sms\TransportException $e){transportCheck($e->kind==='transport'&&!$e->uncertain,'connection refusal safely retryable');}
++    $GLOBALS['curl_errno']=0;$GLOBALS['curl_chunks']=[str_repeat('X',65537)];try{$h->post('https://example.com',[]);throw new RuntimeException('missing error');}catch(App\Sms\TransportException $e){transportCheck($e->kind==='response_too_large'&&$e->uncertain,'oversized response bounded at 64KiB');}
++    $GLOBALS['curl_chunks']=['{"id":"normal-1","return":{"status":200},"entries":[{"messageid":"normal-2"}],"data":{"message_outbox_ids":["normal-3"]}}'];
++    $config=['api_key'=>'FAKE_OTHER_KEY','endpoint'=>'https://example.com/sms','sender'=>'50001','extra'=>[]];
++    foreach([App\Sms\GenericJsonProvider::class,App\Sms\KavenegarProvider::class,App\Sms\IpPanelProvider::class] as $class){
++        $provider=new $class($config,$h);$r=$provider->send('09123456789','متن عادی');transportCheck($r->success,'existing provider normal send: '.$class);
++        $GLOBALS['curl_errno']=CURLE_OPERATION_TIMEDOUT;$r=$provider->send('09123456789','متن عادی');transportCheck(!$r->success&&$r->uncertain&&!$r->retryable,'existing provider timeout is not blindly retried: '.$class);$GLOBALS['curl_errno']=0;
++    }
++    echo "All $n HTTP transport checks passed. No network connections made.\n";
++}
+--- /dev/null
++++ b/tests/sms_provider_regression.php
+@@ -0,0 +1,57 @@
++<?php
++declare(strict_types=1);
++if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
++require dirname(__DIR__).'/scripts/mysql-bootstrap.php';
++use App\Sms\HttpTransport;use App\Sms\MelipayamakProvider;use App\Sms\PatternConfig;use App\Sms\TransportException;use App\Sms\Credentials;
++final class FakeSmsHttp implements HttpTransport
++{
++    public array $calls=[];public array $reply=['status'=>200,'json'=>['RetStatus'=>1,'Value'=>'1234567890123456789'],'raw'=>'{"RetStatus":1,"Value":"1234567890123456789"}'];public ?Throwable $exception=null;
++    public function post(string $url,array $payload,array $headers=[],bool $json=true): array{$this->calls[]=compact('url','payload','headers','json');if($this->exception)throw $this->exception;return $this->reply;}
++    public function postXml(string $url,string $xml,array $headers=[]):array{$this->calls[]=compact('url','xml','headers');if($this->exception)throw $this->exception;return $this->reply;}
++}
++$n=0;function checkSms(bool $yes,string $label):void{global $n;if(!$yes)throw new RuntimeException('FAIL: '.$label);$n++;echo "PASS: $label\n";}
++$config=['provider'=>'melipayamak','username'=>'FAKE_PRIVATE_USER','api_key'=>'FAKE_API_KEY','password'=>'FAKE_LOGIN_PASSWORD','sender'=>'50001234','mode'=>'normal'];$http=new FakeSmsHttp();
++$r=(new MelipayamakProvider($config,$http))->send('09123456789','سلام کاربر فارسی');
++checkSms($r->success&&$r->messageId==='1234567890123456789','TEST1 normal success retains exact string receipt ID');
++$c=$http->calls[0];checkSms($c['url']===MelipayamakProvider::NORMAL_ENDPOINT&&$c['payload']['text']==='سلام کاربر فارسی'&&$c['json']===false,'normal uses complete text and FORM encoding');
++checkSms($c['payload']['password']==='FAKE_API_KEY'&&!in_array('FAKE_LOGIN_PASSWORD',$c['payload'],true),'APIKey sent under password, never panel password');
++$pattern=array_replace($config,['mode'=>'pattern','body_id'=>15234,'pattern_count'=>3]);
++$r=(new MelipayamakProvider($pattern,$http))->send('۰۹۱۲۳۴۵۶۷۸۹','علی رضایی;۱۴۰۵/۰۶/۱۸;۱۴:۳۰');$c=end($http->calls);
++checkSms($r->success,'TEST2 pattern success');checkSms($c['url']===MelipayamakProvider::PATTERN_ENDPOINT&&array_keys($c['payload'])===['username','password','text','to','bodyId']&&!isset($c['payload']['from']),'pattern endpoint and exact parameter set');
++checkSms($c['payload']['text']==='علی رضایی;۱۴۰۵/۰۶/۱۸;۱۴:۳۰'&&$c['json']===false,'TEST6/7 exact semicolon ordering, Persian whitespace and encoding');
++foreach([0,-1,'1x','1.5',true,2147483648] as $id){$before=count($http->calls);$r=(new MelipayamakProvider(array_replace($pattern,['body_id'=>$id]),$http))->send('09123456789','a;b;c');checkSms(!$r->success&&$r->errorCode==='invalid_body_id'&&count($http->calls)===$before,'TEST3 invalid bodyId rejected: '.json_encode($id));}
++foreach([['username'=>''],['api_key'=>'']] as $override){$before=count($http->calls);$r=(new MelipayamakProvider(array_replace($pattern,$override),$http))->send('09123456789','a;b;c');checkSms($r->errorCode==='configuration'&&count($http->calls)===$before,'TEST4 missing credential never calls transport');}
++foreach(['bad','abc09123456789','09123456789;09129999999','0912',''] as $phone){$before=count($http->calls);$r=(new MelipayamakProvider($pattern,$http))->send($phone,'a;b;c');checkSms($r->errorCode==='invalid_recipient'&&count($http->calls)===$before,'TEST5 invalid recipient blocked');}
++$r=(new MelipayamakProvider($pattern,$http))->send('09123456789','a;b;c;d');checkSms($r->errorCode==='invalid_pattern_values','incorrect parameter count blocked');
++$r=(new MelipayamakProvider($pattern,$http))->send('09123456789','a;;c');checkSms($r->errorCode==='invalid_pattern_values','empty variable blocked');
++$r=(new MelipayamakProvider($pattern,$http))->send('09123456789',"علی\nرضایی;date;time");$c=end($http->calls);checkSms($c['payload']['text']==='علی رضایی;date;time','newlines normalized without changing Persian characters');
++foreach([-111,-110,-109,-108,-10,-7,-6,-5,-4,-3,-2,-1,0,2,6,7,10,11,12,16,17,18,19,35] as $code){
++ $http->reply=['status'=>200,'json'=>['RetStatus'=>1,'Value'=>(string)$code],'raw'=>json_encode(['RetStatus'=>1,'Value'=>(string)$code])];$r=(new MelipayamakProvider($pattern,$http))->send('09123456789','a;b;c');checkSms(!$r->success&&$r->errorCode==='provider_pattern'&&$r->retryable===($code===6),'HTTP200 business error is not a receipt: '.$code);
++}
++$http->reply=['status'=>200,'json'=>['RetStatus'=>2,'Value'=>'1234567890123456789'],'raw'=>''];$r=(new MelipayamakProvider($pattern,$http))->send('09123456789','a;b;c');checkSms(!$r->success,'failure status overrides a positive Value');
++foreach(['', '<html>proxy</html>','1','123','{"RetStatus":1}','{"Value":"accepted"}','null'] as $raw){$http->reply=['status'=>200,'raw'=>$raw];$r=(new MelipayamakProvider($pattern,$http))->send('09123456789','a;b;c');checkSms(!$r->success&&$r->uncertain&&!$r->retryable,'malformed or unverified success is uncertain');}
++$http->reply=['status'=>200,'raw'=>'{"Value":123456789012345678901,"RetStatus":1}'];$r=(new MelipayamakProvider($pattern,$http))->send('09123456789','a;b;c');checkSms($r->success&&$r->messageId==='123456789012345678901','large JSON numeric recId decoded without float loss');
++$http->reply=['status'=>503,'json'=>null,'raw'=>'Unavailable FAKE_API_KEY FAKE_PRIVATE_USER FAKE_LOGIN_PASSWORD'];$r=(new MelipayamakProvider($pattern,$http))->send('09123456789','a;b;c');checkSms(!$r->success&&!$r->retryable&&$r->uncertain,'TEST8 HTTP error is safe and not blindly retried');
++checkSms(!str_contains(json_encode($r->response),'FAKE_API_KEY')&&!str_contains(json_encode($r->response),'FAKE_PRIVATE_USER')&&!str_contains(json_encode($r->response),'FAKE_LOGIN_PASSWORD'),'provider raw diagnostics redact ALL credentials');
++$http->exception=new TransportException('timeout',true);$r=(new MelipayamakProvider($pattern,$http))->send('09123456789','a;b;c');checkSms($r->errorCode==='timeout'&&$r->uncertain&&!$r->retryable,'timeout is ambiguous and has no automatic resend');
++$http->exception=new TransportException('transport',false);$r=(new MelipayamakProvider($pattern,$http))->send('09123456789','a;b;c');checkSms($r->errorCode==='transport'&&$r->retryable&&!$r->uncertain,'safe pre-send transport failure may retry');$http->exception=null;
++$soap=array_replace($pattern,['pattern_transport'=>'soap2']);$xml='<?xml version="1.0"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><SendByBaseNumber2Response xmlns="http://tempuri.org/"><SendByBaseNumber2Result>1234567890123456789</SendByBaseNumber2Result></SendByBaseNumber2Response></soap:Body></soap:Envelope>';
++$http->reply=['status'=>200,'raw'=>$xml];$r=(new MelipayamakProvider($soap,$http))->send('09123456789','علی & رضا;<date>;14:30');$c=end($http->calls);checkSms($r->success&&$c['url']===MelipayamakProvider::SOAP_ENDPOINT,'SOAP2 parsing and fixed HTTPS endpoint');
++checkSms(str_contains($c['xml'],'<SendByBaseNumber2 xmlns="http://tempuri.org/">')&&str_contains($c['xml'],'علی &amp; رضا;&lt;date&gt;;14:30')&&in_array('SOAPAction: "http://tempuri.org/SendByBaseNumber2"',$c['headers'],true),'SOAP2 exact method/action and XML escaping');
++$http->reply=['status'=>200,'raw'=>str_replace('1234567890123456789','-4',$xml)];$r=(new MelipayamakProvider($soap,$http))->send('09123456789','a;b;c');checkSms(!$r->success&&$r->errorCode==='provider_pattern','SOAP2 business error parsed');
++$http->reply=['status'=>200,'raw'=>'<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]>'.$xml];$r=(new MelipayamakProvider($soap,$http))->send('09123456789','a;b;c');checkSms(!$r->success&&$r->uncertain,'SOAP DOCTYPE/XXE rejected');
++$http->reply=['status'=>200,'raw'=>'<SendByBaseNumber2Result>1234567890123456789</SendByBaseNumber2Result>'];$r=(new MelipayamakProvider($soap,$http))->send('09123456789','a;b;c');checkSms(!$r->success,'SOAP accepts only the expected namespace/envelope');
++$settings=['sms_provider'=>'melipayamak','sms_extra_params'=>['mode'=>'pattern','body_id_customer'=>1,'body_id_admin'=>2,'body_id_cancel'=>3,'body_id_reschedule'=>4,'body_id_reminder'=>5],'admin_phone'=>'09120000000','admin_display_name'=>'مدیر','sms_admin_reminder_minutes'=>90];
++$a=['customer_name'=>'علی رضایی','appointment_date'=>'2026-09-09','start_time'=>'14:30','tracking_code'=>'ABC123','status_reason'=>'PRIVATE_REASON'];$o=PatternConfig::options($settings);$expected=['customer_confirmation'=>4,'admin_new_booking'=>4,'customer_cancelled'=>2,'customer_rescheduled'=>4,'admin_reminder'=>6];
++foreach($expected as $type=>$count){$v=PatternConfig::values($type,$a,$settings);checkSms(count($v)===$count&&!in_array('PRIVATE_REASON',$v,true),'variables/order count for '.$type);}
++checkSms(PatternConfig::values('customer_cancelled',$a,$settings)===['علی رضایی','ABC123'],'cancellation never contains reason');
++checkSms(PatternConfig::options(['sms_extra_params'=>['body_id'=>111]])['mode']==='normal','body_id alone never implicitly enables pattern');
++checkSms(PatternConfig::options(['sms_mode'=>'pattern'])['mode']==='pattern','central sms_mode supported');
++checkSms(PatternConfig::options(['sms_mode'=>'pattern','sms_extra_params'=>['mode'=>'normal']])['mode']==='normal','explicit JSON mode has deterministic precedence');
++$e=['mode'=>'pattern','api_key'=>'FAKE_API_KEY','nested'=>['password'=>'FAKE_LOGIN_PASSWORD']];$safe=Credentials::publicExtra($e,$config);checkSms(!str_contains(json_encode($safe),'FAKE_')&&Credentials::restoreRedactions($safe,$e)===$e,'JSON extra redaction is reversible ONLY on server');
++$e=['callback'=>'https://example.com/?api_key=FAKE_API_KEY','nested'=>['token'=>'NESTED_SECRET']];$cfg=$config+['extra'=>$e];$safe=Credentials::publicExtra($e,$cfg);checkSms(Credentials::restoreRedactions($safe,$e)===$e,'secret embedded inside a JSON URL survives redacted form round trip');
++checkSms(!str_contains(Credentials::redact('Echo NESTED_SECRET and FAKE_API_KEY',$cfg),'SECRET'),'nested extra secrets redacted in response echoes');
++$date=App\Jalali::formatIso($a['appointment_date']);$now=App\Helpers::now();$remaining=max(1,min(1440,(int)ceil(((new DateTimeImmutable($a['appointment_date'].' '.$a['start_time'],$now->getTimezone()))->getTimestamp()-$now->getTimestamp())/60)));$orders=['customer_confirmation'=>['علی رضایی',$date,'14:30','09120000000'],'admin_new_booking'=>['مدیر','علی رضایی',$date,'14:30'],'customer_cancelled'=>['علی رضایی','ABC123'],'customer_rescheduled'=>['علی رضایی','ABC123',$date,'14:30'],'admin_reminder'=>['مدیر','علی رضایی',$date,'14:30',App\Helpers::faNumber($remaining),'ABC123']];
++foreach($orders as $type=>$ordered)checkSms(PatternConfig::values($type,$a,$settings)===$ordered,'exact approved variable ordering: '.$type);
++checkSms(PatternConfig::options(['sms_pattern_enabled'=>true])['mode']==='normal','mode omission never implicitly enables pattern');
++echo "All $n SMS provider checks passed. No live SMS requests were made.\n";
+--- /dev/null
++++ b/tests/sms_queue_regression.php
+@@ -0,0 +1,66 @@
++<?php
++declare(strict_types=1);
++require __DIR__.'/mysql-test-bootstrap.php';
++require __DIR__.'/fixtures/sms_fake_factory.php';
++use App\Database;use App\Settings;use App\SmsService;use App\Helpers;use App\Sms\ProviderFactory;use App\Sms\PatternConfig;use App\Sms\TransportException;
++$n=0;function sq(bool $ok,string $label):void{global $n;if(!$ok)throw new RuntimeException('FAIL: '.$label);$n++;echo 'PASS: '.$label.PHP_EOL;}
++$pdo=Database::connection();$now=date('Y-m-d H:i:s');$sid=(int)$pdo->query('SELECT id FROM services LIMIT 1')->fetchColumn();
++$pdo->prepare('INSERT INTO customers(name,phone,created_at,updated_at)VALUES(?,?,?,?)')->execute(['مشتری فارسی','09123456789',$now,$now]);$cid=(int)$pdo->lastInsertId();
++function appointment(string $status='confirmed',bool $reminder=false): int
++{
++ global $pdo,$sid,$cid,$now;static $i=0;$i++;
++ $start=$reminder?Helpers::now()->modify('+20 minutes'):Helpers::now()->modify('+'.$i.' days')->setTime(10,0);$end=$start->modify('+30 minutes');
++ $q=$pdo->prepare('INSERT INTO appointments(tracking_code,customer_id,service_id,appointment_date,start_time,end_time,status,status_reason,status_updated_at,payment_method,service_name_snapshot,price_toman_snapshot,created_at,updated_at)VALUES(:code,:c,:s,:date,:start,:end,:status,:reason,:now,\'none\',\'خدمت آزمایشی\',0,:now,:now)');
++ $q->execute(['code'=>'SMS-TEST-'.$i,'c'=>$cid,'s'=>$sid,'date'=>$start->format('Y-m-d'),'start'=>$start->format('H:i'),'end'=>$end->format('H:i'),'status'=>$status,'reason'=>'SECRET_CANCELLATION_REASON','now'=>$now]);return (int)$pdo->lastInsertId();
++}
++$extra=['mode'=>'pattern','body_id_customer'=>101,'body_id_admin'=>102,'body_id_cancel'=>103,'body_id_reschedule'=>104,'body_id_reminder'=>105];
++Settings::setMany(['sms_provider'=>'melipayamak','sms_username'=>['value'=>'FAKE_QUEUE_USER','type'=>'secret'],'sms_api_key'=>['value'=>'FAKE_QUEUE_KEY','type'=>'secret'],'sms_password'=>['value'=>'FAKE_PANEL_PASS','type'=>'secret'],'sms_sender'=>'50001234','admin_display_name'=>'مدیر آزمون','admin_phone'=>'09120000001','sms_admin_recipient'=>'09120000001','sms_admin_recipient_2'=>'09120000002','sms_admin_recipient_3'=>'09120000003','sms_extra_params'=>['value'=>$extra,'type'=>'json'],'sms_enabled'=>['value'=>true,'type'=>'boolean'],'sms_customer_cancellations_enabled'=>['value'=>true,'type'=>'boolean'],'sms_customer_reschedules_enabled'=>['value'=>true,'type'=>'boolean'],'sms_admin_reminder_enabled'=>['value'=>true,'type'=>'boolean']]);
++ProviderFactory::make([]);$http=ProviderFactory::$http;
++$a=appointment();$r=SmsService::notifyCustomerConfirmed($a);$call=end($http->calls);sq($r['status']==='sent'&&$call['payload']['bodyId']===101&&count(explode(';',$call['payload']['text']))===4,'confirmation uses its own bodyId and four values');
++$before=count($http->calls);$r=SmsService::notifyCustomerConfirmed($a);sq($r['duplicate']&&count($http->calls)===$before,'notification idempotency prevents a second network call');
++$r=SmsService::notifyAdminNewAppointment($a);$calls=array_slice($http->calls,$before);sq(count($calls)===3&&array_unique(array_column(array_column($calls,'payload'),'bodyId'))===[102],'all three admins use admin bodyId');
++$c=appointment('cancelled');$r=SmsService::notifyCustomerCancelled($c,'cancel-event');$call=end($http->calls);sq($r['status']==='sent'&&$call['payload']['bodyId']===103&&count(explode(';',$call['payload']['text']))===2&&!str_contains($call['payload']['text'],'SECRET_CANCELLATION_REASON'),'cancellation pattern excludes private reason');
++$r=SmsService::notifyCustomerRescheduled($a,'reschedule-event');$call=end($http->calls);sq($r['status']==='sent'&&$call['payload']['bodyId']===104&&count(explode(';',$call['payload']['text']))===4,'reschedule bodyId and four values');
++$rem=appointment('confirmed',true);$before=count($http->calls);$count=SmsService::queueDueAdminReminders();$calls=array_slice($http->calls,$before);sq($count===3&&count($calls)===3&&$calls[0]['payload']['bodyId']===105&&count(explode(';',$calls[0]['payload']['text']))===6,'reminders use six variables and reach three admin recipients');sq(in_array((int)Helpers::enNumber(explode(';',$calls[0]['payload']['text'])[4]),[19,20],true),'pattern reminder sends actual remaining minutes, not the configured 30-minute threshold');
++$before=count($http->calls);sq(SmsService::queueDueAdminReminders()===0&&count($http->calls)===$before,'reminder idempotency preserved');
++// Freeze the request before changing settings; only credentials are read again at retry time.
++$http->next='6';$a2=appointment();$r=SmsService::notifyCustomerConfirmed($a2);$log=$r['log_id'];$first=end($http->calls);sq($r['status']==='failed','provider rejection stored as failed');
++Settings::setMany(['sms_extra_params'=>['value'=>array_replace($extra,['mode'=>'normal','body_id_customer'=>999]),'type'=>'json']]);
++$pdo->prepare('UPDATE sms_logs SET next_retry_at=:past WHERE id=:id')->execute(['past'=>date('Y-m-d H:i:s',time()-60),'id'=>$log]);$processed=SmsService::runDueRetries();$again=end($http->calls);sq($processed===1&&$first['url']===$again['url']&&$first['payload']===$again['payload'],'queued pattern retains mode, bodyId and values despite settings change');
++$normal=appointment();$r=SmsService::notifyCustomerConfirmed($normal);$call=end($http->calls);sq($r['status']==='sent'&&!isset($call['payload']['bodyId'])&&str_contains($call['payload']['text'],'مشتری فارسی عزیز'),'normal mode still sends full customizable text');
++Settings::setMany(['sms_customer_cancelled_template'=>'خصوصی [علت] [نام مشتری] [کد پیگیری]']);$c2=appointment('cancelled');SmsService::notifyCustomerCancelled($c2,'cancel-normal');$call=end($http->calls);sq(!str_contains($call['payload']['text'],'SECRET_CANCELLATION_REASON')&&!str_contains($call['payload']['text'],'[علت]'),'old normal cancellation template cannot expose reason');
++Settings::setMany(['sms_extra_params'=>['value'=>$extra,'type'=>'json']]);
++$http->next=new TransportException('timeout',true);$a3=appointment();$r=SmsService::notifyCustomerConfirmed($a3);$log=$r['log_id'];$before=count($http->calls);sq($r['error_code']==='timeout'&&$r['uncertain'],'timeout is marked uncertain in service result');
++SmsService::runDueRetries();sq(count($http->calls)===$before,'ambiguous timeout never auto-retries');$denied=false;try{SmsService::retry($log);}catch(RuntimeException){$denied=true;}sq($denied&&count($http->calls)===$before,'manual uncertain retry requires explicit acknowledgement');
++$r=SmsService::retry($log,true);sq($r['status']==='sent'&&count($http->calls)===$before+1,'acknowledged manual retry uses the existing queue safely');
++$http->next='-4';$permanent=appointment();$r=SmsService::notifyCustomerConfirmed($permanent);$before=count($http->calls);SmsService::runDueRetries();sq(count($http->calls)===$before,'permanent provider error never spins in cron');
++$http->next=new TransportException('transport',false);$transient=appointment();$r=SmsService::notifyCustomerConfirmed($transient);$log=$r['log_id'];$pdo->prepare('UPDATE sms_logs SET next_retry_at=:past WHERE id=:id')->execute(['past'=>date('Y-m-d H:i:s',time()-60),'id'=>$log]);$before=count($http->calls);SmsService::runDueRetries();sq(count($http->calls)===$before+1,'safe pre-send failure retries through existing backoff queue');
++// Crash after network acceptance cannot be distinguished from a failed send; stale sending becomes uncertain.
++$stale=appointment();$pdo->prepare("INSERT INTO sms_logs(appointment_id,customer_id,purpose,idempotency_key,provider,recipient,message,status,attempt_count,max_attempts,last_attempt_at,created_at,updated_at)VALUES(:a,:c,'customer_confirmation','stale-test','melipayamak','09123456789','OLD MESSAGE','sending',1,3,:past,:now,:now)")->execute(['a'=>$stale,'c'=>$cid,'past'=>date('Y-m-d H:i:s',time()-600),'now'=>$now]);$staleId=(int)$pdo->lastInsertId();$before=count($http->calls);SmsService::runDueRetries();$state=$pdo->query('SELECT status,error_code FROM sms_logs WHERE id='.$staleId)->fetch();sq(count($http->calls)===$before&&$state['error_code']==='delivery_uncertain','stale sending is quarantined, never blindly resent');
++Settings::setMany(['sms_enabled'=>['value'=>false,'type'=>'boolean']]);$before=count($http->calls);sq(SmsService::runDueRetries()===0&&count($http->calls)===$before,'master SMS off pauses retry worker');
++$_SESSION=['admin_id'=>1,'admin_role'=>'owner'];$nonce=bin2hex(random_bytes(16));$r=SmsService::sendTest('09123456789','pattern',200,'علی رضایی;۱۴:۳۰',$nonce,'rest',2);sq($r['status']==='sent','explicit pattern test works while automatic notifications are off');$before=count($http->calls);$r=SmsService::sendTest('09123456789','pattern',200,'علی رضایی;۱۴:۳۰',$nonce,'rest',2);sq($r['duplicate']&&count($http->calls)===$before,'manual test nonce is idempotent');
++$max=(int)$pdo->query('SELECT max_attempts FROM sms_logs WHERE id='.(int)$r['log_id'])->fetchColumn();sq($max===1,'manual tests have no background retry');
++$nonce=bin2hex(random_bytes(16));$r=SmsService::sendTest('09123456789','pattern',201,'الف;ب',$nonce,'soap2',2);sq($r['status']==='sent'&&isset(end($http->calls)['xml']),'SOAP2 works through real service and queue');
++// MD acceptance: no fallback to another event's body ID or to normal.
++Settings::setMany(['sms_enabled'=>['value'=>true,'type'=>'boolean'],'sms_extra_params'=>['value'=>array_replace($extra,['body_id_customer'=>0]),'type'=>'json']]);
++$before=count($http->calls);$missing=appointment();$r=SmsService::notifyCustomerConfirmed($missing);sq($r['status']==='failed'&&$r['error_code']==='invalid_body_id'&&count($http->calls)===$before,'missing per-event bodyId is logged as invalid_body_id without any fallback');
++Settings::setMany(['sms_extra_params'=>['value'=>$extra,'type'=>'json']]);
++function pendingSms(int $a,string $purpose,string $message):int{
++ global $pdo,$cid,$now;$pdo->prepare("INSERT INTO sms_logs(appointment_id,customer_id,purpose,idempotency_key,provider,recipient,message,status,attempt_count,max_attempts,created_at,updated_at)VALUES(:a,:c,:purpose,:key,'melipayamak','09123456789',:message,'queued',0,3,:now,:now)")->execute(['a'=>$a,'c'=>$cid,'purpose'=>$purpose,'key'=>'fixture-'.bin2hex(random_bytes(8)),'message'=>$message,'now'=>$now]);return(int)$pdo->lastInsertId();
++}
++$legacy=appointment();pendingSms($legacy,'customer_confirmation','متن عادی ذخیره‌شده');$before=count($http->calls);SmsService::runDueRetries();$call=end($http->calls);sq(count($http->calls)===$before+1&&!isset($call['payload']['bodyId'])&&$call['payload']['text']==='متن عادی ذخیره‌شده','legacy queued normal remains normal even after pattern is enabled');
++$oldCancel=appointment('cancelled');pendingSms($oldCancel,'customer_cancelled','Old reason: SECRET_CANCELLATION_REASON');SmsService::runDueRetries();$call=end($http->calls);sq(!isset($call['payload']['bodyId'])&&!str_contains($call['payload']['text'],'SECRET_CANCELLATION_REASON'),'legacy queued cancellation is rebuilt without private reason before retry');
++$changed=appointment();$changedId=pendingSms($changed,'customer_confirmation',PatternConfig::pack(555,'rest','مشتری;تاریخ;10:00;09120000000',4));Settings::setMany(['sms_provider'=>'kavenegar']);$before=count($http->calls);SmsService::runDueRetries();$code=$pdo->query('SELECT error_code FROM sms_logs WHERE id='.$changedId)->fetchColumn();sq($code==='configuration'&&count($http->calls)===$before,'queued provider cannot switch implicitly with settings');Settings::setMany(['sms_provider'=>'melipayamak']);$r=SmsService::retry($changedId);sq($r['status']==='sent'&&end($http->calls)['payload']['bodyId']===555,'restoring provider allows explicit retry with original snapshot');
++// Two separate PHP processes race on the same real MySQL idempotency key.
++$concurrent=appointment();$counter=realpath(dirname(__DIR__).'/storage/logs').'/sms-concurrency-'.bin2hex(random_bytes(8));file_put_contents($counter,'');$processes=[];
++for($i=0;$i<2;$i++){$pipes=[];$process=proc_open([PHP_BINARY,__DIR__.'/fixtures/sms_concurrency_worker.php',(string)$concurrent,$counter],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);fclose($pipes[0]);$processes[]=[$process,$pipes];}
++$output=[];foreach($processes as[$process,$pipes]){$output[]=json_decode(stream_get_contents($pipes[1]),true);$error=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);proc_close($process);if($error!=='')throw new RuntimeException($error);}
++$sent=substr_count(file_get_contents($counter),"send\n");unlink($counter);sq($sent===1&&count(array_unique(array_column($output,'log_id')))===1,'concurrent notification calls produce one queue row and one simulated SMS');
++Settings::setMany(['security_rate_limits_enabled'=>['value'=>false,'type'=>'boolean']]);$limited=false;
++for($i=0;$i<10;$i++)App\RateLimiter::enforce('sms_hour_fixture','admin:1',10,3600,3600,true);
++try{App\RateLimiter::enforce('sms_hour_fixture','admin:1',10,3600,3600,true);}catch(App\RateLimitException $e){$limited=$e->retryAfter>0;}
++sq($limited,'forced hourly SMS limiter rejects request 11 despite optional limits being off');
++// Existing database/backup schema remains unchanged and envelopes survive a data-only snapshot.
++$before=App\DataArchive::fingerprints($pdo);$path=App\BackupService::create($pdo,'sms-test');$info=App\BackupService::validate($path);sq($before===$info['fingerprints'],'MySQL backup preserves new queue snapshots without a schema migration');unlink($path);
++$raw=file_get_contents(dirname(__DIR__).'/storage/logs/sms-provider-'.date('Y-m-d').'.jsonl');sq(!str_contains($raw,'FAKE_QUEUE_KEY')&&!str_contains($raw,'FAKE_QUEUE_USER')&&!str_contains($raw,'FAKE_PANEL_PASS'),'stored provider diagnostics never contain test credentials');
++echo "All $n SMS queue integration checks passed. HTTP responses were simulated; MySQL and SmsService were real.\n";

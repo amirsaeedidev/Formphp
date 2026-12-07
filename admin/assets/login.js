@@ -1,0 +1,1 @@
+(()=>{"use strict";document.getElementById('showPassword')?.addEventListener('click',()=>{const input=document.getElementById('password'),show=input.type==='password';input.type=show?'text':'password';document.getElementById('showPassword').setAttribute('aria-label',show?'پنهان‌کردن رمز':'نمایش رمز')})})();

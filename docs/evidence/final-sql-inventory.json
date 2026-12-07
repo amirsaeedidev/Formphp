@@ -1,0 +1,1522 @@
+[
+    {
+        "file": "admin/activity.php",
+        "line": 7,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/activity.php",
+        "line": 7,
+        "sql_fragment": "'delete'"
+    },
+    {
+        "file": "admin/activity.php",
+        "line": 10,
+        "sql_fragment": "\"SELECT l.*,a.name admin_name FROM activity_logs l LEFT JOIN admins a ON a.id=l.admin_id ORDER BY l.created_at DESC LIMIT 200\""
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 19,
+        "sql_fragment": "\"SELECT a.*,p.status payment_status FROM appointments a LEFT JOIN payments p ON p.appointment_id=a.id WHERE a.id=:id\""
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 24,
+        "sql_fragment": "'UPDATE appointments SET status=:status,status_reason=:reason,status_updated_at=:now,status_updated_by=:admin,auto_confirmed=0,updated_at=:now WHERE id=:id'"
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 25,
+        "sql_fragment": "\"INSERT INTO notifications(admin_id,type,title,body,entity_type,entity_id,created_at) VALUES(NULL,'appointment_updated',:title,:body,'appointment',:id,:now)\""
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 37,
+        "sql_fragment": "'SELECT * FROM appointments WHERE id=:id'"
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 37,
+        "sql_fragment": "\"UPDATE appointments SET status='cancelled' WHERE id=:id\""
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 37,
+        "sql_fragment": "'UPDATE appointments SET appointment_date=:date,start_time=:start,end_time=:end,status=:status,updated_at=:now WHERE id=:id'"
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 37,
+        "sql_fragment": "\"INSERT INTO notifications(admin_id,type,title,body,entity_type,entity_id,created_at)VALUES(NULL,'appointment_rescheduled',:title,:body,'appointment',:id,:now)\""
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 44,
+        "sql_fragment": "'SELECT r.*,p.status payment_status,p.method payment_method,a.status appointment_status,a.auto_confirmed,a.tracking_code FROM payment_receipts r JOIN payments p ON p.id=r.payment_id JOIN appointments a ON a.id=r.appointment_id WHERE r.id=:id'"
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 44,
+        "sql_fragment": "'UPDATE payment_receipts SET status=:status,review_note=:note,reviewed_by=:admin,reviewed_at=:now,updated_at=:now WHERE id=:id'"
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 44,
+        "sql_fragment": "'UPDATE payments SET status=:status,approved_by=:admin,approved_at=:approved,updated_at=:now WHERE id=:id'"
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 44,
+        "sql_fragment": "\"UPDATE appointments SET status='confirmed',status_reason=NULL,status_updated_at=:now,status_updated_by=:admin,updated_at=:now WHERE id=:id AND status='pending_review'\""
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 44,
+        "sql_fragment": "\"UPDATE appointments SET status='rejected',status_reason=:reason,status_updated_at=:now,status_updated_by=:admin,auto_confirmed=0,updated_at=:now WHERE id=:id AND status='confirmed'\""
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 44,
+        "sql_fragment": "\"UPDATE appointments SET status='pending_review',status_reason='اصلاح وضعیت پرداخت',status_updated_at=:now,status_updated_by=:admin,auto_confirmed=0,updated_at=:now WHERE id=:id AND status='confirmed'\""
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 44,
+        "sql_fragment": "\"INSERT INTO notifications(admin_id,type,title,body,entity_type,entity_id,created_at)VALUES(NULL,'receipt_reviewed',:title,:body,'receipt',:id,:now)\""
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 50,
+        "sql_fragment": "'SELECT p.*,a.status appointment_status,a.tracking_code,EXISTS(SELECT 1 FROM payment_receipts r WHERE r.payment_id=p.id) has_receipt FROM payments p JOIN appointments a ON a.id=p.appointment_id WHERE p.id=:id'"
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 50,
+        "sql_fragment": "'UPDATE payments SET status=:status,approved_by=:admin,approved_at=:approved,updated_at=:now WHERE id=:id'"
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 50,
+        "sql_fragment": "\"UPDATE appointments SET status='confirmed',status_reason=NULL,status_updated_at=:now,status_updated_by=:admin,updated_at=:now WHERE id=:id AND status='pending_review'\""
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 50,
+        "sql_fragment": "\"UPDATE appointments SET status='pending_review',status_reason=:reason,status_updated_at=:now,status_updated_by=:admin,updated_at=:now WHERE id=:id AND status='confirmed'\""
+    },
+    {
+        "file": "admin/api/action.php",
+        "line": 50,
+        "sql_fragment": "\"INSERT INTO notifications(admin_id,type,title,body,entity_type,entity_id,created_at)VALUES(NULL,'payment_reviewed',:title,:body,'payment',:id,:now)\""
+    },
+    {
+        "file": "admin/api/backup.php",
+        "line": 22,
+        "sql_fragment": "'SELECT password_hash FROM admins WHERE id=:id'"
+    },
+    {
+        "file": "admin/api/backup.php",
+        "line": 29,
+        "sql_fragment": "'delete'"
+    },
+    {
+        "file": "admin/api/backup.php",
+        "line": 32,
+        "sql_fragment": "'delete'"
+    },
+    {
+        "file": "admin/api/branding-assets.php",
+        "line": 58,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/api/card-logo.php",
+        "line": 72,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/api/catalog.php",
+        "line": 6,
+        "sql_fragment": "'SELECT * FROM services WHERE id=:id AND deleted_at IS NULL'"
+    },
+    {
+        "file": "admin/api/catalog.php",
+        "line": 6,
+        "sql_fragment": "'UPDATE services SET name=:name,price_toman=:price,pricing_mode=:pricingMode,deposit_percent=:deposit,duration_minutes=:duration,buffer_minutes=:buffer,description=:description,active=:active,updated_at=:now WHERE id=:id'"
+    },
+    {
+        "file": "admin/api/catalog.php",
+        "line": 6,
+        "sql_fragment": "'INSERT INTO services(name,price_toman,pricing_mode,deposit_percent,duration_minutes,buffer_minutes,description,active,created_at,updated_at)VALUES(:name,:price,:pricingMode,:deposit,:duration,:buffer,:description,:active,:now,:now)'"
+    },
+    {
+        "file": "admin/api/catalog.php",
+        "line": 6,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/api/catalog.php",
+        "line": 7,
+        "sql_fragment": "'delete'"
+    },
+    {
+        "file": "admin/api/catalog.php",
+        "line": 7,
+        "sql_fragment": "'SELECT * FROM services WHERE id=:id AND deleted_at IS NULL'"
+    },
+    {
+        "file": "admin/api/catalog.php",
+        "line": 7,
+        "sql_fragment": "'UPDATE services SET active=0,deleted_at=:now,updated_at=:now WHERE id=:id'"
+    },
+    {
+        "file": "admin/api/location-map.php",
+        "line": 47,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/api/settings.php",
+        "line": 7,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/api/settings.php",
+        "line": 8,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/api/settings.php",
+        "line": 9,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/api/settings.php",
+        "line": 10,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/api/settings.php",
+        "line": 11,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/api/settings.php",
+        "line": 13,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/api/settings.php",
+        "line": 14,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/api/settings.php",
+        "line": 15,
+        "sql_fragment": "'DELETE FROM business_hours'"
+    },
+    {
+        "file": "admin/api/settings.php",
+        "line": 15,
+        "sql_fragment": "'INSERT INTO business_hours(day_of_week,shift_start,shift_end,slot_interval_minutes,active,created_at,updated_at)VALUES(:day,:start,:end,:interval,1,:now,:now)'"
+    },
+    {
+        "file": "admin/api/settings.php",
+        "line": 15,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/api/settings.php",
+        "line": 16,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/api/settings.php",
+        "line": 17,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/api/settings.php",
+        "line": 18,
+        "sql_fragment": "'SELECT password_hash FROM admins WHERE id=:id'"
+    },
+    {
+        "file": "admin/api/settings.php",
+        "line": 18,
+        "sql_fragment": "'UPDATE admins SET password_hash=:hash,must_change_password=0,updated_at=:now WHERE id=:id'"
+    },
+    {
+        "file": "admin/appointments.php",
+        "line": 4,
+        "sql_fragment": "\"NOT EXISTS(SELECT 1 FROM sms_logs sx WHERE sx.appointment_id=a.id AND sx.purpose='customer_confirmation')\""
+    },
+    {
+        "file": "admin/appointments.php",
+        "line": 4,
+        "sql_fragment": "\"(SELECT status FROM sms_logs sx WHERE sx.appointment_id=a.id AND sx.purpose='customer_confirmation' ORDER BY sx.id DESC LIMIT 1)=:sms\""
+    },
+    {
+        "file": "admin/appointments.php",
+        "line": 4,
+        "sql_fragment": "SELECT COUNT(*) FROM appointments a JOIN customers c ON c.id=a.customer_id "
+    },
+    {
+        "file": "admin/appointments.php",
+        "line": 5,
+        "sql_fragment": "SELECT a.id,a.tracking_code,a.appointment_date,a.start_time,a.end_time,a.status,a.status_reason,a.auto_confirmed,a.service_name_snapshot,a.price_toman_snapshot,a.deposit_toman_snapshot,a.payment_method,a.notes,a.created_at,a.updated_at,c.name customer_name,c.phone,p.id payment_id,p.status payment_status,p.amount_toman,(SELECT status FROM sms_logs l WHERE l.appointment_id=a.id AND l.purpose='customer_confirmation' ORDER BY l.id DESC LIMIT 1) sms_status,(SELECT id FROM sms_logs l WHERE l.appointment_id=a.id AND l.purpose='customer_confirmation' ORDER BY l.id DESC LIMIT 1) sms_log_id FROM appointments a JOIN customers c ON c.id=a.customer_id LEFT JOIN payments p ON p.appointment_id=a.id AND p.type='deposit' "
+    },
+    {
+        "file": "admin/appointments.php",
+        "line": 5,
+        "sql_fragment": "'SELECT status,COUNT(*) count FROM appointments GROUP BY status'"
+    },
+    {
+        "file": "admin/catalog.php",
+        "line": 4,
+        "sql_fragment": "\"SELECT id,name,price_toman,pricing_mode,deposit_percent,duration_minutes,buffer_minutes,description,active FROM services WHERE deleted_at IS NULL ORDER BY id DESC\""
+    },
+    {
+        "file": "admin/customers.php",
+        "line": 6,
+        "sql_fragment": "'INSERT INTO customers(name,phone,notes,is_vip,created_at,updated_at) VALUES(:name,:phone,:notes,:vip,:now,:now)'"
+    },
+    {
+        "file": "admin/customers.php",
+        "line": 7,
+        "sql_fragment": "SELECT COUNT(*) FROM customers c "
+    },
+    {
+        "file": "admin/customers.php",
+        "line": 7,
+        "sql_fragment": "SELECT c.*,COUNT(DISTINCT a.id) total_appointments,MAX(CASE WHEN a.status='completed' THEN a.appointment_date END) last_visit,COALESCE(SUM(CASE WHEN p.status='approved' THEN p.amount_toman ELSE 0 END),0) total_spending FROM customers c LEFT JOIN appointments a ON a.customer_id=c.id LEFT JOIN payments p ON p.appointment_id=a.id "
+    },
+    {
+        "file": "admin/login.php",
+        "line": 19,
+        "sql_fragment": "'SELECT COUNT(*) FROM admins'"
+    },
+    {
+        "file": "admin/payments.php",
+        "line": 23,
+        "sql_fragment": "SELECT p.id,p.appointment_id,p.amount_toman,p.type,p.method,p.status,p.reference_code,p.created_at,\n a.service_id,a.tracking_code,a.appointment_date,a.start_time,a.end_time,a.status appointment_status,\n c.name customer_name,c.phone,r.id receipt_id,r.status receipt_status,r.is_suspicious,r.review_note,r.reviewed_at,r.file_deleted_at,r.file_delete_reason\n FROM payments p JOIN appointments a ON a.id=p.appointment_id JOIN customers c ON c.id=p.customer_id\n LEFT JOIN payment_receipts r ON r.payment_id=p.id "
+    },
+    {
+        "file": "admin/payments.php",
+        "line": 33,
+        "sql_fragment": "\"SELECT a.id appointment_id,a.service_id,a.tracking_code,a.appointment_date,a.start_time,a.end_time,a.status appointment_status,\n a.payment_method,a.deposit_toman_snapshot,a.service_name_snapshot,c.name customer_name,c.phone,\n p.id payment_id,p.amount_toman,p.status payment_status,p.method payment_record_method,\n r.id receipt_id,r.status receipt_status,r.is_suspicious,r.review_note,r.file_deleted_at\n FROM appointments a JOIN customers c ON c.id=a.customer_id\n LEFT JOIN payments p ON p.appointment_id=a.id AND p.type='deposit'\n LEFT JOIN payment_receipts r ON r.payment_id=p.id\n WHERE \""
+    },
+    {
+        "file": "admin/payments.php",
+        "line": 43,
+        "sql_fragment": "\"SELECT COUNT(*) FROM appointments WHERE status='pending_review'\""
+    },
+    {
+        "file": "admin/payments.php",
+        "line": 44,
+        "sql_fragment": "'SELECT status,COUNT(*) count FROM payments GROUP BY status'"
+    },
+    {
+        "file": "admin/receipt.php",
+        "line": 11,
+        "sql_fragment": "'SELECT storage_path,mime_type,original_name,file_deleted_at FROM payment_receipts WHERE id=:id'"
+    },
+    {
+        "file": "admin/reports.php",
+        "line": 4,
+        "sql_fragment": "'SELECT COUNT(*) FROM appointments WHERE appointment_date>=:start AND appointment_date<:end'"
+    },
+    {
+        "file": "admin/reports.php",
+        "line": 4,
+        "sql_fragment": "'SELECT COUNT(DISTINCT customer_id) FROM appointments WHERE appointment_date>=:start AND appointment_date<:end'"
+    },
+    {
+        "file": "admin/reports.php",
+        "line": 4,
+        "sql_fragment": "\"SELECT COALESCE(SUM(p.amount_toman),0) FROM payments p JOIN appointments a ON a.id=p.appointment_id WHERE p.status='approved' AND a.appointment_date>=:start AND a.appointment_date<:end\""
+    },
+    {
+        "file": "admin/reports.php",
+        "line": 4,
+        "sql_fragment": "\"SELECT service_name_snapshot name,COUNT(*) count,COALESCE(SUM(price_toman_snapshot),0) value FROM appointments WHERE appointment_date>=:start AND appointment_date<:end AND status NOT IN('rejected','cancelled','expired') GROUP BY service_name_snapshot ORDER BY count DESC\""
+    },
+    {
+        "file": "admin/reports.php",
+        "line": 4,
+        "sql_fragment": "\"SELECT payment_method method,COUNT(*) count,SUM(CASE WHEN p.status='approved' THEN p.amount_toman ELSE 0 END) approved_amount FROM appointments a LEFT JOIN payments p ON p.appointment_id=a.id WHERE a.appointment_date>=:start AND a.appointment_date<:end GROUP BY payment_method ORDER BY count DESC\""
+    },
+    {
+        "file": "admin/sms.php",
+        "line": 4,
+        "sql_fragment": "SELECT l.*,c.name customer_name,a.tracking_code FROM sms_logs l LEFT JOIN customers c ON c.id=l.customer_id LEFT JOIN appointments a ON a.id=l.appointment_id "
+    },
+    {
+        "file": "admin/waiting-list.php",
+        "line": 6,
+        "sql_fragment": "'SELECT (SELECT COUNT(*) FROM customers WHERE id=:customer),(SELECT COUNT(*) FROM services WHERE id=:service AND deleted_at IS NULL)'"
+    },
+    {
+        "file": "admin/waiting-list.php",
+        "line": 6,
+        "sql_fragment": "'SELECT * FROM waiting_list WHERE id=:id'"
+    },
+    {
+        "file": "admin/waiting-list.php",
+        "line": 6,
+        "sql_fragment": "'UPDATE waiting_list SET customer_id=:customer_id,service_id=:service_id,preferred_date_from=:preferred_date_from,preferred_date_to=:preferred_date_to,preferred_time_from=:preferred_time_from,preferred_time_to=:preferred_time_to,updated_at=:now WHERE id=:id'"
+    },
+    {
+        "file": "admin/waiting-list.php",
+        "line": 6,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "admin/waiting-list.php",
+        "line": 6,
+        "sql_fragment": "\"INSERT INTO waiting_list(customer_id,service_id,preferred_date_from,preferred_date_to,preferred_time_from,preferred_time_to,status,created_at,updated_at)VALUES(:customer_id,:service_id,:preferred_date_from,:preferred_date_to,:preferred_time_from,:preferred_time_to,'waiting',:now,:now)\""
+    },
+    {
+        "file": "admin/waiting-list.php",
+        "line": 6,
+        "sql_fragment": "'SELECT status FROM waiting_list WHERE id=:id'"
+    },
+    {
+        "file": "admin/waiting-list.php",
+        "line": 6,
+        "sql_fragment": "'UPDATE waiting_list SET status=:status,updated_at=:now WHERE id=:id'"
+    },
+    {
+        "file": "admin/waiting-list.php",
+        "line": 6,
+        "sql_fragment": "'delete'"
+    },
+    {
+        "file": "admin/waiting-list.php",
+        "line": 6,
+        "sql_fragment": "'SELECT * FROM waiting_list WHERE id=:id'"
+    },
+    {
+        "file": "admin/waiting-list.php",
+        "line": 6,
+        "sql_fragment": "'delete'"
+    },
+    {
+        "file": "admin/waiting-list.php",
+        "line": 6,
+        "sql_fragment": "'DELETE FROM waiting_list WHERE id=:id'"
+    },
+    {
+        "file": "admin/waiting-list.php",
+        "line": 7,
+        "sql_fragment": "SELECT w.*,c.name customer_name,c.phone,s.name service_name FROM waiting_list w JOIN customers c ON c.id=w.customer_id JOIN services s ON s.id=w.service_id "
+    },
+    {
+        "file": "admin/waiting-list.php",
+        "line": 7,
+        "sql_fragment": "'SELECT status,COUNT(*) count FROM waiting_list GROUP BY status'"
+    },
+    {
+        "file": "admin/waiting-list.php",
+        "line": 7,
+        "sql_fragment": "'SELECT id,name,phone FROM customers ORDER BY name LIMIT 500'"
+    },
+    {
+        "file": "admin/waiting-list.php",
+        "line": 7,
+        "sql_fragment": "'SELECT id,name FROM services WHERE active=1 AND deleted_at IS NULL ORDER BY name'"
+    },
+    {
+        "file": "api/submit.php",
+        "line": 69,
+        "sql_fragment": "'INSERT INTO customers(name,phone,created_at,updated_at) VALUES(:name,:phone,:now,:now) ON DUPLICATE KEY UPDATE name=VALUES(name),updated_at=VALUES(updated_at)'"
+    },
+    {
+        "file": "api/submit.php",
+        "line": 71,
+        "sql_fragment": "'SELECT id FROM customers WHERE phone=:phone'"
+    },
+    {
+        "file": "api/submit.php",
+        "line": 74,
+        "sql_fragment": "'INSERT INTO booking_guards(phone_hash,hour_bucket,appointment_id,created_at) VALUES(:phone,:bucket,NULL,:now)'"
+    },
+    {
+        "file": "api/submit.php",
+        "line": 77,
+        "sql_fragment": "'SELECT 1 FROM appointments WHERE tracking_code=:code'"
+    },
+    {
+        "file": "api/submit.php",
+        "line": 79,
+        "sql_fragment": "\"INSERT INTO appointments(tracking_code,customer_id,service_id,appointment_date,start_time,end_time,timezone,status,status_updated_at,auto_confirmed,payment_method,service_name_snapshot,price_toman_snapshot,deposit_toman_snapshot,created_at,updated_at) VALUES(:tracking,:customer,:service,:date,:start,:end,:timezone,:status,:now,:auto_confirmed,:method,:service_name,:price,:deposit,:now,:now)\""
+    },
+    {
+        "file": "api/submit.php",
+        "line": 82,
+        "sql_fragment": "'UPDATE booking_guards SET appointment_id=:appointment WHERE id=:id'"
+    },
+    {
+        "file": "api/submit.php",
+        "line": 85,
+        "sql_fragment": "\"INSERT INTO payments(appointment_id,customer_id,amount_toman,type,method,status,created_at,updated_at) VALUES(:appointment,:customer,:amount,'deposit',:method,'pending',:now,:now)\""
+    },
+    {
+        "file": "api/submit.php",
+        "line": 91,
+        "sql_fragment": "\"INSERT INTO payment_receipts(payment_id,appointment_id,customer_id,storage_path,original_name,mime_type,size_bytes,status,created_at,updated_at) VALUES(:payment,:appointment,:customer,:path,:name,:mime,:size,'pending',:now,:now)\""
+    },
+    {
+        "file": "api/submit.php",
+        "line": 95,
+        "sql_fragment": "\"INSERT INTO notifications(admin_id,type,title,body,entity_type,entity_id,created_at) VALUES(NULL,'appointment_created',:title,:body,'appointment',:id,:now)\""
+    },
+    {
+        "file": "app/Audit.php",
+        "line": 19,
+        "sql_fragment": "'INSERT INTO activity_logs\n             (admin_id, actor_type, action, entity_type, entity_id, old_values, new_values, ip_address, user_agent, created_at)\n             VALUES(:admin, :actor, :action, :type, :id, :old, :new, :ip, :ua, :created)'"
+    },
+    {
+        "file": "app/Auth.php",
+        "line": 29,
+        "sql_fragment": "'SELECT * FROM admins WHERE username=:username AND active=1 LIMIT 1'"
+    },
+    {
+        "file": "app/Auth.php",
+        "line": 34,
+        "sql_fragment": "'UPDATE admins SET password_hash=:hash,updated_at=:now WHERE id=:id'"
+    },
+    {
+        "file": "app/Auth.php",
+        "line": 44,
+        "sql_fragment": "'UPDATE admins SET last_login_at=:now WHERE id=:id'"
+    },
+    {
+        "file": "app/Auth.php",
+        "line": 84,
+        "sql_fragment": "'SELECT id,name,username,role,must_change_password,last_login_at FROM admins WHERE id=:id AND active=1'"
+    },
+    {
+        "file": "app/AvailabilityService.php",
+        "line": 19,
+        "sql_fragment": "'SELECT id,name,price_toman,pricing_mode,deposit_percent,duration_minutes,buffer_minutes,description\n             FROM services WHERE active=1 AND deleted_at IS NULL ORDER BY name'"
+    },
+    {
+        "file": "app/AvailabilityService.php",
+        "line": 92,
+        "sql_fragment": "'SELECT * FROM services WHERE id=:id AND active=1 AND deleted_at IS NULL LIMIT 1'"
+    },
+    {
+        "file": "app/AvailabilityService.php",
+        "line": 117,
+        "sql_fragment": "'SELECT is_closed,shift_start,shift_end,slot_interval_minutes FROM schedule_overrides WHERE override_date=:date LIMIT 1'"
+    },
+    {
+        "file": "app/AvailabilityService.php",
+        "line": 134,
+        "sql_fragment": "'SELECT shift_start,shift_end,COALESCE(slot_interval_minutes,:fallback) AS slot_interval_minutes FROM business_hours WHERE day_of_week=:day AND active=1 ORDER BY shift_start'"
+    },
+    {
+        "file": "app/AvailabilityService.php",
+        "line": 145,
+        "sql_fragment": "\"SELECT 1 FROM appointments WHERE appointment_date=:date\n             AND status NOT IN ('rejected','cancelled','expired')\n             AND start_time<:end AND end_time>:start LIMIT 1\""
+    },
+    {
+        "file": "app/AvailabilityService.php",
+        "line": 151,
+        "sql_fragment": "'SELECT 1 FROM blocked_times WHERE starts_at<:end AND ends_at>:start LIMIT 1'"
+    },
+    {
+        "file": "app/AvailabilityService.php",
+        "line": 154,
+        "sql_fragment": "\"SELECT 1 FROM bale_payment_intents WHERE appointment_date=:date\n            AND status IN ('created','sending','sent') AND expires_at>=:now\n            AND start_time<:end AND end_time>:start\""
+    },
+    {
+        "file": "app/BackupService.php",
+        "line": 34,
+        "sql_fragment": "'/*.{mbbackup,sqlite,sqlite3,db}'"
+    },
+    {
+        "file": "app/BackupService.php",
+        "line": 44,
+        "sql_fragment": "'/^[a-z0-9][a-z0-9_-]{1,150}\\.(mbbackup|sqlite|sqlite3|db)$/iD'"
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 60,
+        "sql_fragment": "'INSERT INTO booking_guards(phone_hash,hour_bucket,appointment_id,created_at) VALUES(:phone,:bucket,NULL,:now)'"
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 66,
+        "sql_fragment": "'SELECT 1 FROM bale_payment_intents WHERE public_id=:id'"
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 71,
+        "sql_fragment": "'SELECT 1 FROM bale_payment_intents WHERE link_code=:code'"
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 76,
+        "sql_fragment": "\"INSERT INTO bale_payment_intents(\n                    public_id,status_token_hash,link_code,name,phone,service_id,appointment_date,start_time,end_time,\n                    service_name_snapshot,price_toman_snapshot,deposit_toman_snapshot,amount_rial,status,guard_id,\n                    expires_at,created_at,updated_at\n                ) VALUES(\n                    :public,:token,:link,:name,:phone,:service,:date,:start,:end,:service_name,:price,:deposit,:rial,\n                    'created',:guard,:expires,:now,:now\n                )\""
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 116,
+        "sql_fragment": "'SELECT status,status_token_hash,appointment_id,expires_at,failure_reason FROM bale_payment_intents WHERE public_id=:id LIMIT 1'"
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 123,
+        "sql_fragment": "\"UPDATE bale_payment_intents SET status='expired',updated_at=:now WHERE public_id=:id AND status IN ('created','sending','sent')\""
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 128,
+        "sql_fragment": "'SELECT tracking_code FROM appointments WHERE id=:id'"
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 151,
+        "sql_fragment": "'SELECT * FROM bale_payment_intents WHERE link_code=:code LIMIT 1'"
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 167,
+        "sql_fragment": "\"UPDATE bale_payment_intents SET status='sending',chat_id=:chat,bale_user_id=:user,linked_at=COALESCE(linked_at,:now),failure_reason=NULL,updated_at=:now WHERE id=:id AND status IN ('created','failed')\""
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 190,
+        "sql_fragment": "\"UPDATE bale_payment_intents SET status='sent',updated_at=:now WHERE id=:id AND status='sending'\""
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 195,
+        "sql_fragment": "\"UPDATE bale_payment_intents SET status='failed',failure_reason=:reason,updated_at=:now WHERE id=:id AND status='sending'\""
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 251,
+        "sql_fragment": "'SELECT * FROM bale_payment_intents WHERE id=:id LIMIT 1'"
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 262,
+        "sql_fragment": "\"UPDATE bale_payment_intents SET status='paid',charge_id=:charge,paid_at=:now,updated_at=:now WHERE id=:id AND status='sent'\""
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 270,
+        "sql_fragment": "'INSERT INTO customers(name,phone,created_at,updated_at) VALUES(:name,:phone,:now,:now) ON DUPLICATE KEY UPDATE name=VALUES(name),updated_at=VALUES(updated_at)'"
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 272,
+        "sql_fragment": "'SELECT id FROM customers WHERE phone=:phone'"
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 278,
+        "sql_fragment": "'SELECT 1 FROM appointments WHERE tracking_code=:code'"
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 282,
+        "sql_fragment": "\"INSERT INTO appointments(\n                    tracking_code,customer_id,service_id,appointment_date,start_time,end_time,timezone,status,status_updated_at,\n                    payment_method,service_name_snapshot,price_toman_snapshot,deposit_toman_snapshot,created_at,updated_at\n                ) VALUES(\n                    :tracking,:customer,:service,:date,:start,:end,'Asia/Tehran','confirmed',:now,'bale_pay',:service_name,:price,:deposit,:now,:now\n                )\""
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 295,
+        "sql_fragment": "\"INSERT INTO payments(appointment_id,customer_id,amount_toman,type,method,status,reference_code,approved_by,approved_at,created_at,updated_at)\n                    VALUES(:appointment,:customer,:amount,'deposit','bale_pay','approved',:reference,NULL,:approved,:now,:now)\""
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 304,
+        "sql_fragment": "'UPDATE booking_guards SET appointment_id=:appointment WHERE id=:id AND appointment_id IS NULL'"
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 306,
+        "sql_fragment": "\"UPDATE bale_payment_intents SET status='finalized',appointment_id=:appointment,finalized_at=:now,updated_at=:now WHERE id=:id AND status='paid'\""
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 309,
+        "sql_fragment": "\"INSERT INTO notifications(admin_id,type,title,body,entity_type,entity_id,created_at) VALUES(NULL,'appointment_created',:title,:body,'appointment',:id,:now)\""
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 346,
+        "sql_fragment": "'SELECT * FROM bale_payment_intents WHERE public_id=:id LIMIT 1'"
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 353,
+        "sql_fragment": "'SELECT a.tracking_code FROM bale_payment_intents i LEFT JOIN appointments a ON a.id=i.appointment_id WHERE i.id=:id'"
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 363,
+        "sql_fragment": "\"UPDATE bale_payment_intents SET status='needs_review',charge_id=CASE WHEN :charge='' THEN charge_id ELSE :charge END,failure_reason=:reason,updated_at=:now WHERE id=:id AND status<>'finalized'\""
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 365,
+        "sql_fragment": "\"INSERT INTO notifications(admin_id,type,title,body,entity_type,entity_id,created_at) VALUES(NULL,'payment_reviewed',:title,:body,'bale_payment_intent',:id,:now)\""
+    },
+    {
+        "file": "app/BalePayService.php",
+        "line": 378,
+        "sql_fragment": "\"UPDATE bale_payment_intents SET status='expired',updated_at=:now WHERE status IN ('created','sending','sent') AND expires_at<:now\""
+    },
+    {
+        "file": "app/CalendarService.php",
+        "line": 10,
+        "sql_fragment": "\"SELECT id,name FROM services WHERE active=1 AND deleted_at IS NULL ORDER BY name\""
+    },
+    {
+        "file": "app/CalendarService.php",
+        "line": 15,
+        "sql_fragment": "'SELECT a.appointment_date d,COUNT(*) total,'"
+    },
+    {
+        "file": "app/CalendarService.php",
+        "line": 23,
+        "sql_fragment": "\"SELECT a.id,a.tracking_code,a.appointment_date,a.service_id,a.start_time,a.end_time,a.status,a.status_reason,a.notes,a.price_toman_snapshot,a.deposit_toman_snapshot,a.payment_method,a.created_at,c.name customer_name,c.phone,a.service_name_snapshot service_name,p.status payment_status,(SELECT status FROM sms_logs l WHERE l.appointment_id=a.id AND l.purpose='customer_confirmation' ORDER BY l.id DESC LIMIT 1) sms_status FROM appointments a JOIN customers c ON c.id=a.customer_id LEFT JOIN payments p ON p.appointment_id=a.id WHERE \""
+    },
+    {
+        "file": "app/CalendarService.php",
+        "line": 24,
+        "sql_fragment": "\"SELECT COALESCE(SUM(p.amount_toman),0) FROM payments p JOIN appointments a ON a.id=p.appointment_id WHERE a.appointment_date=:date AND p.status='approved'\""
+    },
+    {
+        "file": "app/CalendarService.php",
+        "line": 34,
+        "sql_fragment": "\"SELECT id FROM services WHERE active=1 AND deleted_at IS NULL ORDER BY id LIMIT 1\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 44,
+        "sql_fragment": "\"SELECT COUNT(*) FROM appointments WHERE appointment_date = :date AND status NOT IN ('rejected','cancelled','expired')\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 45,
+        "sql_fragment": "\"SELECT COUNT(*) FROM appointments WHERE appointment_date = :date AND status NOT IN ('rejected','cancelled','expired')\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 46,
+        "sql_fragment": "'SELECT COUNT(*) FROM customers WHERE date(created_at) = :date'"
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 47,
+        "sql_fragment": "'SELECT COUNT(*) FROM customers WHERE date(created_at) = :date'"
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 48,
+        "sql_fragment": "\"SELECT COALESCE(SUM(amount_toman),0) FROM payments WHERE status = 'approved' AND date(COALESCE(approved_at, created_at)) = :date\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 49,
+        "sql_fragment": "\"SELECT COALESCE(SUM(amount_toman),0) FROM payments WHERE status = 'approved' AND date(COALESCE(approved_at, created_at)) = :date\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 50,
+        "sql_fragment": "\"SELECT COUNT(*) FROM payment_receipts WHERE status = 'pending'\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 51,
+        "sql_fragment": "\"SELECT COUNT(*) FROM payment_receipts WHERE status = 'pending' AND date(created_at) < :date\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 64,
+        "sql_fragment": "\"SELECT COUNT(*) FROM appointments WHERE status = 'pending_review'\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 65,
+        "sql_fragment": "\"SELECT COUNT(*) FROM appointments WHERE status = 'pending_review'\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 66,
+        "sql_fragment": "\"SELECT COUNT(*) FROM payment_receipts WHERE status = 'pending'\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 72,
+        "sql_fragment": "\"SELECT COUNT(*) FROM appointments WHERE appointment_date = :date AND status NOT IN ('rejected','cancelled','expired')\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 91,
+        "sql_fragment": "'SELECT a.id,a.tracking_code,a.appointment_date,a.service_id,a.start_time,a.end_time,a.status,a.status_reason,a.notes,\n                    c.name customer_name,c.phone,a.service_name_snapshot service_name,a.price_toman_snapshot,a.deposit_toman_snapshot,a.payment_method,\n                    p.status payment_status,(SELECT status FROM sms_logs l WHERE l.appointment_id=a.id AND l.purpose=\\'customer_confirmation\\' ORDER BY l.id DESC LIMIT 1) sms_status\n             FROM appointments a\n             INNER JOIN customers c ON c.id=a.customer_id\n             LEFT JOIN payments p ON p.appointment_id=a.id AND p.type=\\'deposit\\'\n             WHERE a.appointment_date=:date\n             ORDER BY a.start_time ASC'"
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 108,
+        "sql_fragment": "'SELECT date(created_at) AS d, COUNT(*) AS value FROM customers WHERE date(created_at) BETWEEN :start AND :end GROUP BY d'"
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 110,
+        "sql_fragment": "\"SELECT appointment_date AS d, COUNT(*) AS value FROM appointments WHERE appointment_date BETWEEN :start AND :end AND status NOT IN ('rejected','cancelled','expired') GROUP BY d\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 124,
+        "sql_fragment": "\"SELECT date(COALESCE(approved_at, created_at)) AS d, COALESCE(SUM(amount_toman),0) AS value\n             FROM payments WHERE status = 'approved' AND date(COALESCE(approved_at, created_at)) BETWEEN :start AND :end GROUP BY d\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 158,
+        "sql_fragment": "'SELECT status, COUNT(*) AS count FROM appointments WHERE appointment_date >= :start AND appointment_date < :end GROUP BY status'"
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 167,
+        "sql_fragment": "'SELECT COUNT(*) FROM appointments WHERE appointment_date >= :start AND appointment_date < :end'"
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 168,
+        "sql_fragment": "'SELECT COUNT(DISTINCT customer_id) FROM appointments WHERE appointment_date >= :start AND appointment_date < :end'"
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 169,
+        "sql_fragment": "\"SELECT COALESCE(SUM(p.amount_toman),0) FROM payments p INNER JOIN appointments a ON a.id = p.appointment_id WHERE p.status = 'approved' AND a.appointment_date >= :start AND a.appointment_date < :end\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 170,
+        "sql_fragment": "\"SELECT COUNT(*) FROM appointments WHERE appointment_date >= :start AND appointment_date < :end AND status IN ('rejected','cancelled')\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 171,
+        "sql_fragment": "\"SELECT COUNT(*) FROM appointments WHERE appointment_date >= :start AND appointment_date < :end AND status = 'no_show'\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 184,
+        "sql_fragment": "\"SELECT r.id, r.status, r.is_suspicious, r.created_at, p.amount_toman,\n                    c.name AS customer_name, a.tracking_code, a.appointment_date\n             FROM payment_receipts r\n             INNER JOIN payments p ON p.id = r.payment_id\n             INNER JOIN customers c ON c.id = r.customer_id\n             INNER JOIN appointments a ON a.id = r.appointment_id\n             WHERE r.status = 'pending' ORDER BY r.is_suspicious DESC, r.created_at ASC LIMIT 5\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 198,
+        "sql_fragment": "\"SELECT c.id, c.name, c.phone, c.is_vip, c.created_at,\n                    COUNT(a.id) AS total_appointments,\n                    MAX(CASE WHEN a.status = 'completed' THEN a.appointment_date END) AS last_visit\n             FROM customers c\n             LEFT JOIN appointments a ON a.customer_id = c.id\n             GROUP BY c.id,c.name,c.phone,c.is_vip,c.created_at ORDER BY c.created_at DESC,c.id DESC LIMIT 5\""
+    },
+    {
+        "file": "app/DashboardService.php",
+        "line": 211,
+        "sql_fragment": "'SELECT COUNT(*) FROM notifications WHERE (admin_id IS NULL OR admin_id = :admin) AND read_at IS NULL'"
+    },
+    {
+        "file": "app/Database.php",
+        "line": 60,
+        "sql_fragment": "'SELECT MAX(version) FROM schema_migrations'"
+    },
+    {
+        "file": "app/Database.php",
+        "line": 69,
+        "sql_fragment": "'SELECT GET_LOCK(:name, 15)'"
+    },
+    {
+        "file": "app/Database.php",
+        "line": 74,
+        "sql_fragment": "'SELECT RELEASE_LOCK(:name)'"
+    },
+    {
+        "file": "app/RateLimiter.php",
+        "line": 23,
+        "sql_fragment": "'SELECT * FROM rate_limits WHERE action=:action AND subject_hash=:hash'"
+    },
+    {
+        "file": "app/RateLimiter.php",
+        "line": 41,
+        "sql_fragment": "'INSERT INTO rate_limits(action,subject_hash,window_started_at,request_count,blocked_until,updated_at) VALUES(:action,:hash,:window,:count,:blocked,:now) ON DUPLICATE KEY UPDATE window_started_at=VALUES(window_started_at),request_count=VALUES(request_count),blocked_until=VALUES(blocked_until),updated_at=VALUES(updated_at)'"
+    },
+    {
+        "file": "app/RateLimiter.php",
+        "line": 53,
+        "sql_fragment": "\"DELETE FROM rate_limits WHERE updated_at<:cutoff\""
+    },
+    {
+        "file": "app/ReceiptRetentionService.php",
+        "line": 26,
+        "sql_fragment": "\"SELECT\n            COUNT(*) AS total_records,\n            SUM(CASE WHEN file_deleted_at IS NULL THEN 1 ELSE 0 END) AS files_expected,\n            SUM(CASE WHEN file_deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS deleted_records,\n            SUM(CASE WHEN file_deleted_at IS NULL AND (\n              (status='rejected' AND COALESCE(reviewed_at,updated_at,created_at)<=:rejected) OR\n              (status='approved' AND COALESCE(reviewed_at,updated_at,created_at)<=:approved) OR\n              (status='pending' AND created_at<=:pending)\n            ) THEN 1 ELSE 0 END) AS eligible\n            FROM payment_receipts\""
+    },
+    {
+        "file": "app/ReceiptRetentionService.php",
+        "line": 52,
+        "sql_fragment": "SELECT id FROM payment_receipts WHERE file_deleted_at IS NULL AND (\n            (status='rejected' AND COALESCE(reviewed_at,updated_at,created_at)<=:rejected) OR\n            (status='approved' AND COALESCE(reviewed_at,updated_at,created_at)<=:approved) OR\n            (status='pending' AND created_at<=:pending)\n        ) ORDER BY created_at,id LIMIT "
+    },
+    {
+        "file": "app/ReceiptRetentionService.php",
+        "line": 64,
+        "sql_fragment": "\"SELECT r.*,p.status payment_status,a.status appointment_status,a.tracking_code\n                        FROM payment_receipts r JOIN payments p ON p.id=r.payment_id JOIN appointments a ON a.id=r.appointment_id WHERE r.id=:id\""
+    },
+    {
+        "file": "app/ReceiptRetentionService.php",
+        "line": 81,
+        "sql_fragment": "\"UPDATE payment_receipts SET status='rejected',review_note=:note,reviewed_by=NULL,reviewed_at=:now,file_deleted_at=:now,file_delete_reason=:reason,updated_at=:now WHERE id=:id\""
+    },
+    {
+        "file": "app/ReceiptRetentionService.php",
+        "line": 83,
+        "sql_fragment": "\"UPDATE payments SET status='rejected',approved_by=NULL,approved_at=NULL,updated_at=:now WHERE id=:id AND status='pending'\""
+    },
+    {
+        "file": "app/ReceiptRetentionService.php",
+        "line": 85,
+        "sql_fragment": "\"UPDATE appointments SET status='expired',status_reason=:reason,status_updated_at=:now,status_updated_by=NULL,updated_at=:now WHERE id=:id AND status='pending_review'\""
+    },
+    {
+        "file": "app/ReceiptRetentionService.php",
+        "line": 87,
+        "sql_fragment": "\"INSERT INTO notifications(admin_id,type,title,body,entity_type,entity_id,created_at) VALUES(NULL,'receipt_retention','رسید منقضی شد',:body,'receipt',:id,:now)\""
+    },
+    {
+        "file": "app/ReceiptRetentionService.php",
+        "line": 90,
+        "sql_fragment": "'UPDATE payment_receipts SET file_deleted_at=:now,file_delete_reason=:reason,updated_at=:now WHERE id=:id'"
+    },
+    {
+        "file": "app/ReceiptRetentionService.php",
+        "line": 127,
+        "sql_fragment": "\"SELECT storage_path FROM payment_receipts WHERE file_deleted_at IS NULL\""
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 30,
+        "sql_fragment": "'SELECT day_of_week,shift_start,shift_end,active,COALESCE(slot_interval_minutes,60) AS slot_interval_minutes FROM business_hours ORDER BY day_of_week,shift_start,id'"
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 94,
+        "sql_fragment": "'DELETE FROM business_hours'"
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 95,
+        "sql_fragment": "'INSERT INTO business_hours(day_of_week,shift_start,shift_end,slot_interval_minutes,active,created_at,updated_at) VALUES(:day,:start,:end,:interval,:active,:now,:now)'"
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 114,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 136,
+        "sql_fragment": "'DELETE FROM business_hours WHERE day_of_week=:day'"
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 137,
+        "sql_fragment": "'INSERT INTO business_hours(day_of_week,shift_start,shift_end,slot_interval_minutes,active,created_at,updated_at) VALUES(:day,:start,:end,:interval,:active,:now,:now)'"
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 244,
+        "sql_fragment": "\"SELECT\n            SUM(CASE WHEN \""
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 271,
+        "sql_fragment": "\"INSERT INTO blocked_times(starts_at,ends_at,reason,block_type,created_by,created_at,updated_at)VALUES(:start,:end,:reason,'slot',:admin,:now,:now) ON DUPLICATE KEY UPDATE id=id\""
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 283,
+        "sql_fragment": "\"DELETE FROM blocked_times WHERE block_type='slot' AND starts_at LIKE :start\""
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 302,
+        "sql_fragment": "\"SELECT id,starts_at,ends_at FROM blocked_times WHERE block_type='legacy' AND starts_at<=:end AND ends_at>=:start ORDER BY starts_at\""
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 305,
+        "sql_fragment": "DELETE FROM blocked_times WHERE id IN ("
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 306,
+        "sql_fragment": "\"INSERT INTO blocked_times(starts_at,ends_at,reason,block_type,created_by,created_at,updated_at)VALUES(:start,:end,:reason,'legacy',:admin,:now,:now) ON DUPLICATE KEY UPDATE id=id\""
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 317,
+        "sql_fragment": "\"SELECT * FROM blocked_times WHERE id=:id AND block_type='legacy' AND starts_at>=:start AND starts_at<:end\""
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 320,
+        "sql_fragment": "\"DELETE FROM blocked_times WHERE id=:id AND block_type='legacy'\""
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 331,
+        "sql_fragment": "\"INSERT INTO schedule_overrides(override_date,is_closed,shift_start,shift_end,slot_interval_minutes,created_by,created_at,updated_at)VALUES(:date,1,NULL,NULL,NULL,:admin,:now,:now)\n                ON DUPLICATE KEY UPDATE is_closed=1,created_by=VALUES(created_by),updated_at=VALUES(updated_at)\""
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 344,
+        "sql_fragment": "'UPDATE schedule_overrides SET is_closed=0,updated_at=:now WHERE override_date=:date'"
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 345,
+        "sql_fragment": "'DELETE FROM schedule_overrides WHERE override_date=:date'"
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 358,
+        "sql_fragment": "\"INSERT INTO schedule_overrides(override_date,is_closed,shift_start,shift_end,slot_interval_minutes,created_by,created_at,updated_at)VALUES(:date,0,:start,:end,:interval,:admin,:now,:now)\n                ON DUPLICATE KEY UPDATE is_closed=0,shift_start=VALUES(shift_start),shift_end=VALUES(shift_end),slot_interval_minutes=VALUES(slot_interval_minutes),created_by=VALUES(created_by),updated_at=VALUES(updated_at)\""
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 362,
+        "sql_fragment": "'update'"
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 373,
+        "sql_fragment": "'DELETE FROM schedule_overrides WHERE override_date=:date'"
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 437,
+        "sql_fragment": "\"SELECT id,tracking_code,appointment_date,start_time,end_time,status FROM appointments WHERE appointment_date>=:today AND appointment_date<=:max AND \""
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 473,
+        "sql_fragment": "'SELECT shift_start,shift_end,COALESCE(slot_interval_minutes,60)AS slot_interval_minutes,\\'weekly\\' AS source FROM business_hours WHERE day_of_week=:day AND active=1 ORDER BY shift_start'"
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 480,
+        "sql_fragment": "'SELECT * FROM schedule_overrides WHERE override_date=:date LIMIT 1'"
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 485,
+        "sql_fragment": "\"SELECT a.id,a.tracking_code,a.start_time,a.end_time,a.status,c.name AS customer_name,s.name AS service_name FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id WHERE a.appointment_date=:date AND a.\""
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 495,
+        "sql_fragment": "'SELECT id,starts_at,ends_at,reason,block_type FROM blocked_times WHERE starts_at<:end AND ends_at>:start ORDER BY starts_at'"
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 544,
+        "sql_fragment": "\"SELECT appointment_date,COUNT(*)AS total FROM appointments WHERE appointment_date>=:start AND appointment_date<:end AND \""
+    },
+    {
+        "file": "app/ScheduleService.php",
+        "line": 549,
+        "sql_fragment": "\"SELECT substr(starts_at,1,10)AS block_date,COUNT(*)AS total FROM blocked_times WHERE starts_at<:end AND ends_at>=:start GROUP BY substr(starts_at,1,10)\""
+    },
+    {
+        "file": "app/Security.php",
+        "line": 45,
+        "sql_fragment": "'INSERT INTO security_events(event_type,subject_hash,severity,details,ip_address,created_at) VALUES(:type,:subject,:severity,:details,:ip,:now)'"
+    },
+    {
+        "file": "app/Settings.php",
+        "line": 19,
+        "sql_fragment": "'SELECT setting_key, setting_value, value_type FROM settings'"
+    },
+    {
+        "file": "app/Settings.php",
+        "line": 43,
+        "sql_fragment": "'INSERT INTO settings(setting_key, setting_value, value_type, updated_by, updated_at)\n             VALUES(:key, :value, :type, :admin, :now)\n             ON DUPLICATE KEY UPDATE\n                setting_value = VALUES(setting_value),\n                value_type = VALUES(value_type),\n                updated_by = VALUES(updated_by),\n                updated_at = VALUES(updated_at)'"
+    },
+    {
+        "file": "app/SmsService.php",
+        "line": 69,
+        "sql_fragment": "SELECT id FROM appointments WHERE status='confirmed' AND CONCAT(appointment_date,' ',start_time)>:now AND CONCAT(appointment_date,' ',start_time)<=:until ORDER BY appointment_date,start_time LIMIT "
+    },
+    {
+        "file": "app/SmsService.php",
+        "line": 86,
+        "sql_fragment": "\"SELECT l.status,l.purpose,l.idempotency_key,a.id appointment_id,a.status appointment_status,a.appointment_date,a.start_time FROM sms_logs l LEFT JOIN appointments a ON a.id=l.appointment_id WHERE l.id=:id\""
+    },
+    {
+        "file": "app/SmsService.php",
+        "line": 103,
+        "sql_fragment": "SELECT id FROM sms_logs WHERE attempt_count<max_attempts AND ((status IN ('failed','queued') AND (next_retry_at IS NULL OR next_retry_at<=:now)) OR (status='sending' AND last_attempt_at<=:stale)) ORDER BY created_at LIMIT "
+    },
+    {
+        "file": "app/SmsService.php",
+        "line": 113,
+        "sql_fragment": "'INSERT INTO sms_logs(appointment_id,customer_id,purpose,idempotency_key,provider,recipient,message,status,attempt_count,max_attempts,created_at,updated_at) VALUES(:appointment,:customer,:purpose,:key,:provider,:recipient,:message,:status,0, :max,:now,:now) ON DUPLICATE KEY UPDATE id=id'"
+    },
+    {
+        "file": "app/SmsService.php",
+        "line": 115,
+        "sql_fragment": "'SELECT id,status FROM sms_logs WHERE idempotency_key=:key'"
+    },
+    {
+        "file": "app/SmsService.php",
+        "line": 125,
+        "sql_fragment": "'SELECT * FROM sms_logs WHERE id=:id'"
+    },
+    {
+        "file": "app/SmsService.php",
+        "line": 127,
+        "sql_fragment": "'SELECT id,status,appointment_date,start_time FROM appointments WHERE id=:id'"
+    },
+    {
+        "file": "app/SmsService.php",
+        "line": 131,
+        "sql_fragment": "\"UPDATE sms_logs SET status='disabled',error_code='obsolete',error_message='زمان یا وضعیت نوبت تغییر کرده است.',next_retry_at=NULL,updated_at=:now WHERE id=:id\""
+    },
+    {
+        "file": "app/SmsService.php",
+        "line": 137,
+        "sql_fragment": "\"UPDATE sms_logs SET status='sending',attempt_count=attempt_count+1,last_attempt_at=:now,updated_at=:now WHERE id=:id\""
+    },
+    {
+        "file": "app/SmsService.php",
+        "line": 146,
+        "sql_fragment": "\"UPDATE sms_logs SET status='sent',provider_message_id=:provider_id,error_code=NULL,error_message=NULL,next_retry_at=NULL,updated_at=:now WHERE id=:id\""
+    },
+    {
+        "file": "app/SmsService.php",
+        "line": 150,
+        "sql_fragment": "\"UPDATE sms_logs SET status='failed',error_code=:code,error_message=:error,next_retry_at=:next,updated_at=:now WHERE id=:id\""
+    },
+    {
+        "file": "app/SmsService.php",
+        "line": 184,
+        "sql_fragment": "'SELECT a.id,a.customer_id,a.tracking_code,a.appointment_date,a.start_time,a.status,a.status_reason,a.status_updated_at,c.name customer_name,c.phone FROM appointments a JOIN customers c ON c.id=a.customer_id WHERE a.id=:id'"
+    },
+    {
+        "file": "app/DataArchive.php",
+        "line": 18,
+        "sql_fragment": "\"SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME\""
+    },
+    {
+        "file": "app/DataArchive.php",
+        "line": 26,
+        "sql_fragment": "\"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=:t AND EXTRA NOT LIKE '%GENERATED%' ORDER BY ORDINAL_POSITION\""
+    },
+    {
+        "file": "app/DataArchive.php",
+        "line": 30,
+        "sql_fragment": "\"SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' AND (ENGINE<>'InnoDB' OR TABLE_COLLATION<>'utf8mb4_unicode_ci')\""
+    },
+    {
+        "file": "app/DataArchive.php",
+        "line": 37,
+        "sql_fragment": "'SELECT '"
+    },
+    {
+        "file": "app/DataArchive.php",
+        "line": 61,
+        "sql_fragment": "'SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=:t'"
+    },
+    {
+        "file": "app/DataArchive.php",
+        "line": 62,
+        "sql_fragment": "'SELECT COUNT(*) FROM '"
+    },
+    {
+        "file": "app/DataArchive.php",
+        "line": 106,
+        "sql_fragment": "\"SELECT TABLE_NAME,COLUMN_NAME,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL\""
+    },
+    {
+        "file": "app/DataArchive.php",
+        "line": 108,
+        "sql_fragment": "SELECT COUNT(*) FROM "
+    },
+    {
+        "file": "app/DataArchive.php",
+        "line": 117,
+        "sql_fragment": "'SELECT COUNT(*) FROM '"
+    },
+    {
+        "file": "app/DataArchive.php",
+        "line": 122,
+        "sql_fragment": "'ALTER TABLE '"
+    },
+    {
+        "file": "app/DataArchive.php",
+        "line": 127,
+        "sql_fragment": "'DELETE FROM '"
+    },
+    {
+        "file": "app/DataArchive.php",
+        "line": 128,
+        "sql_fragment": "'INSERT INTO '"
+    },
+    {
+        "file": "app/DataArchive.php",
+        "line": 134,
+        "sql_fragment": "'SELECT MAX(version) FROM schema_migrations'"
+    },
+    {
+        "file": "app/Installer.php",
+        "line": 10,
+        "sql_fragment": "'SELECT VERSION()'"
+    },
+    {
+        "file": "app/Installer.php",
+        "line": 37,
+        "sql_fragment": "'SELECT COUNT(*) FROM admins'"
+    },
+    {
+        "file": "app/Installer.php",
+        "line": 38,
+        "sql_fragment": "\"INSERT INTO admins(name,username,password_hash,role,must_change_password,created_at,updated_at) VALUES(:name,:username,:hash,'owner',0,:now,:now)\""
+    },
+    {
+        "file": "app/Installer.php",
+        "line": 47,
+        "sql_fragment": "\"SELECT COUNT(*) FROM settings WHERE setting_key='brand_name'\""
+    },
+    {
+        "file": "app/Installer.php",
+        "line": 109,
+        "sql_fragment": "\"INSERT INTO services(name,price_toman,duration_minutes,buffer_minutes,created_at,updated_at) VALUES('اصلاح سر',300000,60,0,:now,:now)\""
+    },
+    {
+        "file": "app/Installer.php",
+        "line": 110,
+        "sql_fragment": "'INSERT INTO schema_migrations(version,applied_at) VALUES(:v,:now)'"
+    },
+    {
+        "file": "scripts/audit.php",
+        "line": 18,
+        "sql_fragment": "'SELECT @@character_set_connection'"
+    },
+    {
+        "file": "scripts/audit.php",
+        "line": 31,
+        "sql_fragment": "'database.sqlite'"
+    },
+    {
+        "file": "scripts/audit.php",
+        "line": 31,
+        "sql_fragment": "'storage/database.sqlite'"
+    },
+    {
+        "file": "scripts/audit.php",
+        "line": 33,
+        "sql_fragment": "'SELECT COUNT(*) FROM '"
+    },
+    {
+        "file": "tests/bale_payment_regression.php",
+        "line": 27,
+        "sql_fragment": "\"SELECT id FROM services WHERE active=1 AND deleted_at IS NULL ORDER BY id LIMIT 1\""
+    },
+    {
+        "file": "tests/bale_payment_regression.php",
+        "line": 28,
+        "sql_fragment": "'UPDATE services SET price_toman=100000,deposit_percent=20,duration_minutes=60,buffer_minutes=0,updated_at=:now WHERE id=:id'"
+    },
+    {
+        "file": "tests/bale_payment_regression.php",
+        "line": 43,
+        "sql_fragment": "'SELECT COUNT(*) FROM customers'"
+    },
+    {
+        "file": "tests/bale_payment_regression.php",
+        "line": 44,
+        "sql_fragment": "'SELECT COUNT(*) FROM appointments'"
+    },
+    {
+        "file": "tests/bale_payment_regression.php",
+        "line": 45,
+        "sql_fragment": "'SELECT COUNT(*) FROM payments'"
+    },
+    {
+        "file": "tests/bale_payment_regression.php",
+        "line": 49,
+        "sql_fragment": "\"UPDATE bale_payment_intents SET status='sent',chat_id='778899',bale_user_id='778899',updated_at=:now WHERE public_id=:id\""
+    },
+    {
+        "file": "tests/bale_payment_regression.php",
+        "line": 62,
+        "sql_fragment": "'SELECT COUNT(*) FROM customers'"
+    },
+    {
+        "file": "tests/bale_payment_regression.php",
+        "line": 63,
+        "sql_fragment": "'SELECT COUNT(*) FROM appointments'"
+    },
+    {
+        "file": "tests/bale_payment_regression.php",
+        "line": 64,
+        "sql_fragment": "'SELECT status FROM appointments'"
+    },
+    {
+        "file": "tests/bale_payment_regression.php",
+        "line": 65,
+        "sql_fragment": "'SELECT COUNT(*) FROM payments'"
+    },
+    {
+        "file": "tests/bale_payment_regression.php",
+        "line": 66,
+        "sql_fragment": "'SELECT status FROM payments'"
+    },
+    {
+        "file": "tests/bale_payment_regression.php",
+        "line": 67,
+        "sql_fragment": "'SELECT reference_code FROM payments'"
+    },
+    {
+        "file": "tests/bale_payment_regression.php",
+        "line": 78,
+        "sql_fragment": "'SELECT COUNT(*) FROM appointments'"
+    },
+    {
+        "file": "tests/bale_payment_regression.php",
+        "line": 78,
+        "sql_fragment": "'SELECT COUNT(*) FROM payments'"
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 23,
+        "sql_fragment": "'SELECT MAX(version) FROM schema_migrations'"
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 34,
+        "sql_fragment": "\"SELECT id FROM services WHERE active=1 AND deleted_at IS NULL ORDER BY id LIMIT 1\""
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 41,
+        "sql_fragment": "'SELECT COUNT(*) FROM business_hours WHERE day_of_week=1 AND active=1'"
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 45,
+        "sql_fragment": "\"UPDATE services SET pricing_mode='call',price_toman=450000,deposit_percent=40,updated_at=:now WHERE id=:id\""
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 50,
+        "sql_fragment": "'service create and update both bind required pricing_mode values'"
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 52,
+        "sql_fragment": "'INSERT INTO customers(name,phone,created_at,updated_at)VALUES(?,?,?,?)'"
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 53,
+        "sql_fragment": "'SELECT * FROM services WHERE id='"
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 55,
+        "sql_fragment": "\"INSERT INTO appointments(tracking_code,customer_id,service_id,appointment_date,start_time,end_time,status,payment_method,service_name_snapshot,price_toman_snapshot,deposit_toman_snapshot,created_at,updated_at)VALUES(?,?,?,?,?,?,'confirmed','card_transfer',?,?,10000,?,?)\""
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 57,
+        "sql_fragment": "\"INSERT INTO payments(appointment_id,customer_id,amount_toman,type,method,status,created_at,updated_at)VALUES(?,?,10000,'deposit','card_transfer','approved',?,?)\""
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 60,
+        "sql_fragment": "\"INSERT INTO payment_receipts(payment_id,appointment_id,customer_id,storage_path,original_name,mime_type,size_bytes,status,reviewed_at,created_at,updated_at)VALUES(?,?,?,?,?,'image/png',20,'approved',?,?,?)\""
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 66,
+        "sql_fragment": "'SELECT file_deleted_at FROM payment_receipts'"
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 69,
+        "sql_fragment": "\"UPDATE appointments SET status='cancelled',status_reason='لغو آزمایشی',status_updated_at=:now WHERE id=:id\""
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 72,
+        "sql_fragment": "\"SELECT COUNT(*) FROM sms_logs WHERE purpose='customer_cancelled' AND status='disabled'\""
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 73,
+        "sql_fragment": "\"UPDATE appointments SET status='confirmed',status_reason=NULL,appointment_date=:date,start_time='11:00',end_time='12:00' WHERE id=:id\""
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 75,
+        "sql_fragment": "\"SELECT COUNT(*) FROM sms_logs WHERE purpose='customer_rescheduled' AND status='disabled'\""
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 78,
+        "sql_fragment": "\"INSERT INTO appointments(tracking_code,customer_id,service_id,appointment_date,start_time,end_time,status,payment_method,service_name_snapshot,price_toman_snapshot,deposit_toman_snapshot,created_at,updated_at)VALUES(?,?,?,?,?,?,'confirmed','none',?,0,0,?,?)\""
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 84,
+        "sql_fragment": "\"SELECT COUNT(*) FROM sms_logs WHERE purpose='admin_reminder'\""
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 85,
+        "sql_fragment": "\"SELECT message FROM sms_logs WHERE purpose='admin_reminder' LIMIT 1\""
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 101,
+        "sql_fragment": "\"UPDATE settings SET setting_value='CHANGED-AFTER-BACKUP' WHERE setting_key='brand_name'\""
+    },
+    {
+        "file": "tests/platform_enhancements_regression.php",
+        "line": 103,
+        "sql_fragment": "\"SELECT setting_value FROM settings WHERE setting_key='brand_name'\""
+    },
+    {
+        "file": "tests/schedule_regression.php",
+        "line": 28,
+        "sql_fragment": "\"SELECT id FROM services WHERE active=1 AND deleted_at IS NULL ORDER BY id LIMIT 1\""
+    },
+    {
+        "file": "tests/schedule_regression.php",
+        "line": 50,
+        "sql_fragment": "'INSERT INTO customers(name,phone,created_at,updated_at)VALUES(?,?,?,?)'"
+    },
+    {
+        "file": "tests/schedule_regression.php",
+        "line": 51,
+        "sql_fragment": "'SELECT * FROM services WHERE id='"
+    },
+    {
+        "file": "tests/schedule_regression.php",
+        "line": 52,
+        "sql_fragment": "\"INSERT INTO appointments(tracking_code,customer_id,service_id,appointment_date,start_time,end_time,timezone,status,payment_method,service_name_snapshot,price_toman_snapshot,deposit_toman_snapshot,notes,created_at,updated_at)VALUES(?,?,?,?,?,?,'Asia/Tehran','confirmed','none',?,?,0,NULL,?,?)\""
+    },
+    {
+        "file": "tests/schedule_regression.php",
+        "line": 57,
+        "sql_fragment": "\"SELECT COUNT(*) FROM appointments WHERE tracking_code='TEST-SCHEDULE-1'\""
+    },
+    {
+        "file": "tests/schedule_regression.php",
+        "line": 69,
+        "sql_fragment": "\"SELECT COUNT(*) FROM appointments WHERE tracking_code='TEST-SCHEDULE-1'\""
+    },
+    {
+        "file": "tests/schedule_regression.php",
+        "line": 84,
+        "sql_fragment": "'SELECT COUNT(*) FROM appointments'"
+    },
+    {
+        "file": "tests/schedule_regression.php",
+        "line": 86,
+        "sql_fragment": "'SELECT COUNT(*) FROM appointments'"
+    },
+    {
+        "file": "tests/schedule_regression.php",
+        "line": 87,
+        "sql_fragment": "'SELECT COUNT(*) FROM schedule_overrides'"
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 7,
+        "sql_fragment": "'test runtime has NO SQLite extensions'"
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 9,
+        "sql_fragment": "\"SELECT :v a,:v b,':v literal' c LIMIT :limit\""
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 10,
+        "sql_fragment": "'SELECT :x a,:x b'"
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 12,
+        "sql_fragment": "'INSERT INTO customers(name,phone,created_at,updated_at)VALUES(:n,:p,:d,:d)'"
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 16,
+        "sql_fragment": "'INSERT INTO customers(name,phone,created_at,updated_at)VALUES(?,?,?,?)'"
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 16,
+        "sql_fragment": "'SELECT id FROM services LIMIT 1'"
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 17,
+        "sql_fragment": "\"INSERT INTO appointments(tracking_code,customer_id,service_id,appointment_date,start_time,end_time,status,payment_method,service_name_snapshot,price_toman_snapshot,created_at,updated_at)VALUES(:code,:c,:s,'2030-01-01','10:00','11:00',:status,'none','آزمون',0,:now,:now)\""
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 21,
+        "sql_fragment": "'DELETE FROM customers WHERE id=?'"
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 21,
+        "sql_fragment": "'foreign key ON DELETE RESTRICT enforced'"
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 22,
+        "sql_fragment": "\"INSERT INTO booking_guards(phone_hash,hour_bucket,appointment_id,created_at)VALUES('test-hash','2030-01-01-10',?,?)\""
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 23,
+        "sql_fragment": "'DELETE FROM appointments WHERE id=?'"
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 23,
+        "sql_fragment": "'SELECT COUNT(*) FROM booking_guards'"
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 23,
+        "sql_fragment": "'foreign key ON DELETE CASCADE enforced'"
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 33,
+        "sql_fragment": "'SELECT @@foreign_key_checks'"
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 35,
+        "sql_fragment": "'CREATE TABLE extra_safety(id BIGINT PRIMARY KEY) ENGINE=InnoDB'"
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 36,
+        "sql_fragment": "'SELECT MAX(id) FROM customers'"
+    },
+    {
+        "file": "tests/mysql_safety_regression.php",
+        "line": 36,
+        "sql_fragment": "'INSERT INTO customers(name,phone,created_at,updated_at)VALUES(?,?,?,?)'"
+    }
+]
