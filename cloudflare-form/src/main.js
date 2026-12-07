@@ -114,9 +114,15 @@ function renderPayment() {
   }
   $("uploaderWrap").hidden = false;
   $("uploadArea").hidden = false;
-  if (payment.card_number) {
-    $("paymentCard").hidden = false; $("cardNumber").textContent = payment.card_number;
-    $("cardHolder").textContent = payment.card_holder || "—";
+  if (payment.card_number || payment.sheba) {
+    $("paymentCard").hidden = false;
+    $("bankName").textContent = payment.bank_name || "اطلاعات واریز";
+    $("accountNumberLabel").textContent = payment.card_number ? "شماره کارت" : "شماره شبا";
+    $("cardNumber").textContent = payment.card_number || payment.sheba;
+    $("cardHolder").textContent = payment.card_holder || payment.account_holder || "—";
+    $("copyCard").textContent = payment.card_number ? "کپی شماره کارت" : "کپی شماره شبا";
+  } else {
+    $("paymentCard").hidden = true;
   }
   $("transferBox").hidden = false; $("rialAmount").textContent = money(deposit * 10).replace(" تومان","");
 }
@@ -228,7 +234,7 @@ async function init() {
     $("receiptPreview").hidden=false;$("uploadArea").hidden=true;$("receiptError").textContent="";
   });
   $("removeReceipt").addEventListener("click",()=>{state.receipt=null;state.receiptData=null;$("receiptInput").value="";$("receiptPreview").hidden=true;$("uploadArea").hidden=false;});
-  $("copyCard").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(en($("cardNumber").textContent));toast("شماره کارت کپی شد.");}catch{toast("کپی در این مرورگر در دسترس نیست.");}});
+  $("copyCard").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(en($("cardNumber").textContent));toast($("accountNumberLabel").textContent+" کپی شد.");}catch{toast("کپی در این مرورگر در دسترس نیست.");}});
   $("copyAmount").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(en($("rialAmount").textContent));toast("مبلغ کپی شد.");}catch{toast("کپی در این مرورگر در دسترس نیست.");}});
   try {
     state.config=await api("/api/config");
