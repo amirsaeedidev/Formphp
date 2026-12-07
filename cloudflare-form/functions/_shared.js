@@ -164,6 +164,8 @@ export async function proxyBooking(context, action) {
     authorization: "Bearer " + config.publishableKey,
     accept: "application/json",
   });
+  const cloudflareClientIp = request.headers.get("CF-Connecting-IP");
+  if (cloudflareClientIp) headers.set("x-forwarded-for", cloudflareClientIp);
   if (body !== null) headers.set("content-type", "application/json");
 
   try {
