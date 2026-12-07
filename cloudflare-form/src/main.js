@@ -31,7 +31,21 @@ function formatDate(iso) {
   const date = new Date(iso + "T12:00:00Z");
   return new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", weekday: "short", day: "numeric", month: "short" }).format(date);
 }
+function applyFormTheme(themeId) {
+  const themes = {
+    pastel_pink: { brass: "#C45C87", clay: "#A64D72", pine: "#8C4565" },
+    cream_brown: { brass: "#C69249", clay: "#9E5541", pine: "#154038" },
+    white: { brass: "#64748B", clay: "#475569", pine: "#334155" },
+  };
+  const theme = themes[themeId] || themes.pastel_pink;
+  document.documentElement.style.setProperty("--brass", theme.brass);
+  document.documentElement.style.setProperty("--clay", theme.clay);
+  document.documentElement.style.setProperty("--pine", theme.pine);
+  document.documentElement.dataset.formTheme = themes[themeId] ? themeId : "pastel_pink";
+}
+
 function renderBrand(business = {}) {
+  applyFormTheme(business.form?.theme_id || "pastel_pink");
   const name = business.name || "آرایشگاه";
   $("brandName").textContent = name; $("pageTitle").textContent = business.form?.title || "نوبت خود را ثبت کنید";
   $("pageSubtitle").textContent = business.form?.subtitle || "خدمت، روز و ساعت مناسب خود را انتخاب کنید.";
