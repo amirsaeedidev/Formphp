@@ -4,9 +4,9 @@ pages_build_output_dir = "./dist"
 
 [vars]
 APP_ENV = "production"
-SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co"
-SUPABASE_PUBLISHABLE_KEY = "sb_publishable_REPLACE_WITH_YOUR_KEY"
-PUBLIC_BOOKING_SLUG = "your-salon-slug"
+SUPABASE_URL = "https://ccwukjmjonfvzwpndlpd.supabase.co"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_r0rvNSmF4fHUNpgjSYCTdw_WazHCcyS"
+PUBLIC_BOOKING_SLUG = "datetime-salon"
 TURNSTILE_SITE_KEY = "REPLACE_WITH_CLOUDFLARE_TURNSTILE_SITE_KEY"
 
 [observability]
