@@ -109,11 +109,14 @@ function renderPayment() {
     $("uploadArea").hidden = true;
     $("paymentCard").hidden = true;
     $("transferBox").hidden = true;
+    $("paymentInstructions").hidden = true;
     $("receiptError").textContent = "اطلاعات پرداخت این سالن هنوز فعال نشده است؛ لطفاً با آرایشگاه تماس بگیرید.";
     return;
   }
   $("uploaderWrap").hidden = false;
   $("uploadArea").hidden = false;
+  $("paymentInstructions").hidden = !payment.instructions;
+  $("paymentInstructions").textContent = payment.instructions || "";
   if (payment.card_number || payment.sheba) {
     $("paymentCard").hidden = false;
     $("bankName").textContent = payment.bank_name || "اطلاعات واریز";
