@@ -99,11 +99,19 @@ function renderPayment() {
   if (!service) { $("paymentSection").hidden = true; return; }
   const deposit = Number(service.deposit_toman || 0);
   $("paymentSection").hidden = deposit <= 0;
+  $("receiptError").textContent = "";
   if (deposit <= 0) return;
   $("servicePrice").textContent = money(service.price_toman);
   $("depositPrice").textContent = money(deposit);
-  $("uploaderWrap").hidden = false;
   const payment = state.catalog?.business?.payment || {};
+  if (payment.enabled !== true) {
+    $("uploaderWrap").hidden = true;
+    $("paymentCard").hidden = true;
+    $("transferBox").hidden = true;
+    $("receiptError").textContent = "اطلاعات پرداخت این سالن هنوز فعال نشده است؛ لطفاً با آرایشگاه تماس بگیرید.";
+    return;
+  }
+  $("uploaderWrap").hidden = false;
   if (payment.card_number) {
     $("paymentCard").hidden = false; $("cardNumber").textContent = payment.card_number;
     $("cardHolder").textContent = payment.card_holder || "—";
@@ -150,7 +158,9 @@ async function renderSlots() {
   updateSubmit();
 }
 function updateSubmit() {
-  $("submitButton").disabled=state.busy||!state.service||!state.date||!state.time||!state.config?.configured||!state.turnstileToken;
+  const deposit = Number(state.service?.deposit_toman || 0);
+  const paymentReady = deposit <= 0 || state.catalog?.business?.payment?.enabled === true;
+  $("submitButton").disabled=state.busy||!state.service||!state.date||!state.time||!state.config?.configured||!state.turnstileToken||!paymentReady;
 }
 function fileToBase64(file) {
   return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(file);});
