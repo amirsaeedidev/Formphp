@@ -105,13 +105,15 @@ function renderPayment() {
   $("depositPrice").textContent = money(deposit);
   const payment = state.catalog?.business?.payment || {};
   if (payment.enabled !== true) {
-    $("uploaderWrap").hidden = true;
+    $("uploaderWrap").hidden = false;
+    $("uploadArea").hidden = true;
     $("paymentCard").hidden = true;
     $("transferBox").hidden = true;
     $("receiptError").textContent = "اطلاعات پرداخت این سالن هنوز فعال نشده است؛ لطفاً با آرایشگاه تماس بگیرید.";
     return;
   }
   $("uploaderWrap").hidden = false;
+  $("uploadArea").hidden = false;
   if (payment.card_number) {
     $("paymentCard").hidden = false; $("cardNumber").textContent = payment.card_number;
     $("cardHolder").textContent = payment.card_holder || "—";
