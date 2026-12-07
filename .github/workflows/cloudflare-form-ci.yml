@@ -1,0 +1,30 @@
+name: Cloudflare booking form CI
+on:
+  push:
+    branches:
+      - cloudflare-supabase-form
+    paths:
+      - "cloudflare-form/**"
+      - "assets/**"
+      - ".github/workflows/cloudflare-form-ci.yml"
+  pull_request:
+    paths:
+      - "cloudflare-form/**"
+      - "assets/**"
+      - ".github/workflows/cloudflare-form-ci.yml"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare-form
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cloudflare-form/package-lock.json
+      - run: npm install
+      - run: npm run typecheck
+      - run: npm run build
