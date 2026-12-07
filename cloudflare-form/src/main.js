@@ -36,7 +36,7 @@ function renderBrand(business = {}) {
   $("brandName").textContent = name; $("pageTitle").textContent = business.form?.title || "نوبت خود را ثبت کنید";
   $("pageSubtitle").textContent = business.form?.subtitle || "خدمت، روز و ساعت مناسب خود را انتخاب کنید.";
   $("brandMark").textContent = name.trim().slice(0,1);
-  if (business.logo_url) $("brandMark").innerHTML = `<img src="${escapeHtml(business.logo_url)}" alt="" width="54" height="54">`;
+  const logo = safeUrl(business.logo_url); if (logo) $("brandMark").innerHTML = `<img src="${escapeHtml(logo)}" alt="" width="54" height="54">`;
   const instagram = safeUrl(business.instagram_url);
   if (instagram) { $("instagramLink").href = instagram; $("instagramLink").hidden = false; }
   const gallery = Array.isArray(business.gallery) ? business.gallery.filter((x) => safeUrl(typeof x === "string" ? x : x.url)) : [];
@@ -76,7 +76,7 @@ function renderServices(services = []) {
     state.service = services.find((s) => String(s.id) === button.dataset.serviceId) || null;
     state.date = null; state.time = null;
     grid.querySelectorAll("button").forEach((b) => { b.setAttribute("aria-pressed", String(b === button)); b.classList.toggle("is-selected", b === button); });
-    renderPayment(); renderDates(); renderSlots();
+    renderPayment(); renderDates(); renderSlots(); updateSubmit();
     $("serviceError").textContent = "";
   }));
 }
@@ -111,7 +111,7 @@ function renderDates() {
   }
 }
 async function renderSlots() {
-  const grid=$("timeGrid"); grid.hidden=true; $("emptyState").hidden=false;
+  const grid=$("timeGrid"); grid.hidden=true; $("emptyState").hidden=false; updateSubmit();
   $("selectedDateLabel").textContent=state.date?formatDate(state.date):"ابتدا خدمت و روز را انتخاب کنید";
   if(!state.service||!state.date) return;
   $("emptyState").hidden=true;$("slotsLoading").hidden=false;
@@ -131,7 +131,7 @@ async function renderSlots() {
       grid.append(button);
     });
     grid.hidden=false;
-  } catch(error) { toast(error.message); }
+  } catch(error) { $("emptyState").hidden=false; $("emptyState").querySelector("strong").textContent="دریافت ساعت‌ها ناموفق بود"; $("emptyState").querySelector("p").textContent=error.message; toast(error.message); }
   finally { $("slotsLoading").hidden=true; }
   updateSubmit();
 }
@@ -202,8 +202,8 @@ async function init() {
     $("receiptPreview").hidden=false;$("uploadArea").hidden=true;$("receiptError").textContent="";
   });
   $("removeReceipt").addEventListener("click",()=>{state.receipt=null;state.receiptData=null;$("receiptInput").value="";$("receiptPreview").hidden=true;$("uploadArea").hidden=false;});
-  $("copyCard").addEventListener("click",()=>navigator.clipboard?.writeText(en($("cardNumber").textContent)).then(()=>toast("شماره کارت کپی شد.")));
-  $("copyAmount").addEventListener("click",()=>navigator.clipboard?.writeText(en($("rialAmount").textContent)).then(()=>toast("مبلغ کپی شد.")));
+  $("copyCard").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(en($("cardNumber").textContent));toast("شماره کارت کپی شد.");}catch{toast("کپی در این مرورگر در دسترس نیست.");}});
+  $("copyAmount").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(en($("rialAmount").textContent));toast("مبلغ کپی شد.");}catch{toast("کپی در این مرورگر در دسترس نیست.");}});
   try {
     state.config=await api("/api/config");
     if(!state.config.configured)throw new Error("فرم در Cloudflare یا Supabase به‌درستی پیکربندی نشده است.");
