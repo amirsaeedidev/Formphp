@@ -76,8 +76,11 @@ async function verifyTurnstile(token, request, env) {
 
 export async function publicConfig({ env }) {
   const siteKey = String(env.TURNSTILE_SITE_KEY || "");
+  let supabaseReady = false;
+  try { getConfig(env); supabaseReady = true; } catch { supabaseReady = false; }
+  const turnstileReady = Boolean(siteKey && (env.TURNSTILE_SECRET_KEY || env.APP_ENV === "development"));
   return reply({
-    configured: Boolean(siteKey && env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY && env.PUBLIC_BOOKING_SLUG),
+    configured: supabaseReady && turnstileReady,
     turnstileSiteKey: siteKey,
   });
 }
