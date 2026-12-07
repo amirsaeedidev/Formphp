@@ -1,0 +1,8 @@
+# Copy this file to .dev.vars for local Pages Functions development.
+# Use a dedicated test Supabase project. Never commit .dev.vars.
+APP_ENV=development
+SUPABASE_URL=https://YOUR_TEST_PROJECT_REF.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_WITH_TEST_KEY
+PUBLIC_BOOKING_SLUG=your-test-salon-slug
+TURNSTILE_SITE_KEY=REPLACE_WITH_TURNSTILE_TEST_SITE_KEY
+TURNSTILE_SECRET_KEY=REPLACE_WITH_TURNSTILE_TEST_SECRET

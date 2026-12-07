@@ -1,0 +1,13 @@
+name = "nobat-solo-booking-form"
+compatibility_date = "2026-12-08"
+pages_build_output_dir = "./dist"
+
+[vars]
+APP_ENV = "production"
+SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_REPLACE_WITH_YOUR_KEY"
+PUBLIC_BOOKING_SLUG = "your-salon-slug"
+TURNSTILE_SITE_KEY = "REPLACE_WITH_CLOUDFLARE_TURNSTILE_SITE_KEY"
+
+[observability]
+enabled = true

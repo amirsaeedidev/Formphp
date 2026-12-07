@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#85837f">
+  <meta name="description" content="رزرو آنلاین نوبت آرایشگاه">
+  <title>رزرو آنلاین</title>
+  <link rel="icon" href="/assets/icons/verified-badge.svg">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="/assets/location-section.css">
+  <link rel="stylesheet" href="/src/styles.css">
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+</head>
+<body>
+  <header class="site-header" aria-label="سربرگ سایت">
+    <nav class="header-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark" id="brandMark">ن</span>
+        <span class="brand-copy">
+          <span class="brand-name-line"><strong id="brandName">در حال بارگذاری…</strong><img class="verified-badge" src="/assets/icons/verified-badge.svg" width="19" height="19" alt=""></span>
+          <small id="brandSubtitle" hidden></small>
+        </span>
+      </a>
+      <a id="instagramLink" class="social-button is-disabled" hidden target="_blank" rel="noopener noreferrer">
+        <img src="/assets/icons/instagram.svg" width="20" height="20" alt=""><span>اینستاگرام</span>
+      </a>
+    </nav>
+  </header>
+
+  <main id="top" class="page-shell">
+    <section class="booking-intro">
+      <p class="eyebrow">رزرو آنلاین</p>
+      <h1 id="pageTitle">نوبت خود را ثبت کنید</h1>
+      <p id="pageSubtitle">خدمت، روز و ساعت مناسب خود را انتخاب کنید.</p>
+    </section>
+
+    <section id="gallerySection" class="form-section gallery-section" hidden>
+      <div class="section-heading"><h2>گالری آرایشگاه</h2><p>نمونه‌کارها و فضای مجموعه</p></div>
+      <div id="galleryGrid" class="gallery-grid"></div>
+    </section>
+
+    <form id="bookingForm" class="booking-card" novalidate>
+      <div id="bookingUnavailable" class="inline-alert" hidden></div>
+      <input class="honeypot-field" id="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <section class="form-section personal-section">
+        <div class="section-heading compact-heading"><h2><span>۱.</span> اطلاعات تماس</h2></div>
+        <div class="field-group">
+          <label for="fullName">نام و نام خانوادگی</label>
+          <input id="fullName" name="name" type="text" autocomplete="name" maxlength="60" placeholder="نام کامل خود را وارد کنید" required>
+          <p class="field-error" id="nameError" role="alert"></p>
+        </div>
+        <div class="field-group">
+          <label for="phone">شماره موبایل</label>
+          <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="شماره موبایل" required>
+          <p class="field-error" id="phoneError" role="alert"></p>
+        </div>
+      </section>
+
+      <section class="form-section service-section">
+        <div class="section-heading"><h2><span>۲.</span> انتخاب خدمت</h2><p>خدمت موردنظر را انتخاب کنید.</p></div>
+        <div id="serviceGrid" class="service-grid"><div class="option-skeleton"></div><div class="option-skeleton"></div></div>
+        <p id="serviceNote" class="service-note" hidden></p>
+        <p class="section-error" id="serviceError"></p>
+      </section>
+
+      <section class="form-section date-section">
+        <div class="section-heading"><h2><span>۳.</span> انتخاب روز</h2><p>روز موردنظر را انتخاب کنید.</p></div>
+        <div id="dateGrid" class="date-grid"></div>
+        <p class="section-error" id="dateError"></p>
+      </section>
+
+      <section class="form-section time-section">
+        <div class="section-heading"><h2><span>۴.</span> انتخاب ساعت</h2><p>فقط ساعت‌های آزاد نمایش داده می‌شوند.</p></div>
+        <div class="slots-header"><strong>ساعت‌های آزاد</strong><span id="selectedDateLabel">ابتدا خدمت و روز را انتخاب کنید</span></div>
+        <div id="emptyState" class="empty-state"><img class="calendar-icon" src="/assets/icons/calendar.webp" width="82" height="82" alt=""><strong>ابتدا خدمت و روز را انتخاب کنید</strong><p>ساعت‌های واقعی از سرور دریافت می‌شوند.</p></div>
+        <div id="slotsLoading" class="slots-loading" hidden><span></span><p>در حال بررسی ظرفیت…</p></div>
+        <div id="timeGrid" class="time-grid" hidden></div>
+        <p class="section-error" id="timeError"></p>
+      </section>
+
+      <section id="paymentSection" class="payment-section" hidden>
+        <h2>۵. پرداخت بیعانه و رسید</h2>
+        <div class="price-summary">
+          <div class="summary-row"><span>هزینه خدمت</span><strong id="servicePrice">—</strong></div>
+          <div class="summary-row"><span>بیعانه</span><strong id="depositPrice">—</strong></div>
+        </div>
+        <div id="paymentCard" class="bank-card" hidden>
+          <div class="bank-card-top"><span class="bank-chip"></span><strong>کارت‌به‌کارت</strong></div>
+          <p id="cardNumber" class="card-number" dir="ltr"></p>
+          <div class="bank-card-bottom"><span><small>دارنده کارت</small><strong id="cardHolder">—</strong></span></div>
+          <button id="copyCard" type="button" class="dark-pill">کپی شماره کارت</button>
+        </div>
+        <div id="transferBox" class="transfer-box" hidden><strong>مبلغ به ریال</strong><div class="transfer-amount"><span id="rialAmount">—</span><button id="copyAmount" type="button">کپی</button></div></div>
+        <div id="uploaderWrap" class="uploader-wrap" hidden>
+          <input id="receiptInput" class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp">
+          <label id="uploadArea" class="upload-area" for="receiptInput"><span class="upload-copy"><strong>تصویر رسید پرداخت <em>*</em></strong><small>JPG، PNG یا WebP؛ حداکثر ۵ مگابایت</small></span><span class="upload-icon">↑</span></label>
+          <div id="receiptPreview" class="receipt-preview" hidden><img id="previewImage" alt="پیش‌نمایش رسید"><div><strong id="fileName"></strong><small id="fileMeta"></small><button id="removeReceipt" type="button">حذف تصویر</button></div></div>
+          <p class="field-error" id="receiptError"></p>
+        </div>
+      </section>
+
+      <button id="submitButton" class="submit-button" type="submit" disabled><span class="button-label">ثبت درخواست نوبت</span><span class="button-loader"></span></button>
+      <p class="footer-note">ظرفیت، قیمت و اطلاعات نوبت در سرور بررسی می‌شوند.</p>
+      <div id="successState" class="success-state" hidden><span class="success-icon">✓</span><h2>درخواست نوبت ثبت شد</h2><p id="successMessage">کد پیگیری خود را نگه دارید.</p><span id="bookingCode" class="booking-code"></span></div>
+      <div id="turnstileContainer" class="turnstile-container"></div>
+    </form>
+
+    <section id="locationSection" class="location-section" hidden>
+      <div class="location-heading"><span>موقعیت مجموعه</span><h2 id="locationTitle">مسیریابی تا آرایشگاه</h2><p id="locationAddress"></p></div>
+      <a id="locationLink" class="location-card" target="_blank" rel="noopener noreferrer"><span class="location-card-copy"><strong>نمایش مسیر روی نقشه</strong><span>بازکردن مسیریاب</span></span></a>
+    </section>
+
+    <section class="tracking-section">
+      <div class="section-heading"><h2>پیگیری نوبت</h2><p>با کد پیگیری، وضعیت درخواست خود را مشاهده کنید.</p></div>
+      <form id="trackingForm" class="tracking-form">
+        <label for="trackingCode">کد پیگیری</label>
+        <input id="trackingCode" dir="ltr" autocomplete="off" placeholder="DT-..." maxlength="19" required>
+        <button type="submit" class="dark-pill">پیگیری</button>
+      </form>
+      <div id="trackingResult" class="tracking-result" hidden></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
