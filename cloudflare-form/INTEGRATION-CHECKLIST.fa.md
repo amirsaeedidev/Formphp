@@ -11,6 +11,7 @@
 - `business.gallery[]` با URLهای HTTPS
 - `business.location.address`, `latitude`, `longitude`, `image_url`
 - `business.payment.enabled`, `bank_name`, `account_holder`, `card_holder`, `card_number`, `sheba`, `instructions`
+- `business.form.theme_id` از ستون `business_settings.booking_form`
 - `services[]` با شناسه، عنوان، قیمت مؤثر، مدت، تصویر و `deposit_toman`
 
 گالری، اطلاعات پرداخت و شناسه عمومی از `business_settings.settings` خوانده می‌شوند. مبلغ بیعانه از ستون `services.deposit_toman` می‌آید؛ مبلغ ارسالی مرورگر مبنای تصمیم سرور نیست.
@@ -26,6 +27,7 @@
 | گالری تصاویر و آپلود از Flutter به Supabase Storage | پیاده‌سازی شده |
 | تنظیم اطلاعات پرداخت عمومی سالن | پیاده‌سازی شده |
 | تعیین بیعانه برای هر خدمت | پیاده‌سازی شده |
+| ذخیره و اعمال تم فرم از تنظیمات Flutter | پیاده‌سازی شده |
 | الزام رسید برای خدمات دارای بیعانه | پیاده‌سازی شده در Edge Function |
 | ذخیره فایل رسید در Storage خصوصی | موجود در مسیر فعلی Edge Function |
 | ثبت Appointment + Snapshot + Receipt در یک تراکنش | RPC افزوده شده |
@@ -48,7 +50,7 @@
 
 ## موارد باقی‌مانده قبل از Production
 
-- پیاده‌سازی تنظیمات ظاهری/چیدمان فرم از `business_settings.booking_form`؛ در حال حاضر UI فرم از طراحی موجود F1 استفاده می‌کند.
+- امکان ویرایش عنوان/زیرعنوان، ترتیب بخش‌ها و نمایش/عدم نمایش هر بخش از `business_settings.booking_form`؛ در حال حاضر انتخاب سه تم رنگی از Flutter ذخیره و روی فرم اعمال می‌شود.
 - تست end-to-end واقعی برای Catalog، Slots، رزرو بدون بیعانه، رزرو با بیعانه، رسید، رهگیری و رزروهای هم‌زمان.
 - اجرای Deno type-check و Flutter analyze و رفع تمام خطاها.
 - بررسی Supabase Security/Performance Advisors پس از اعمال Migration.
