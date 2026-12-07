@@ -8,6 +8,7 @@ on:
     paths:
       - Amir-booking-service-time-restrictions.zip
       - .github/workflows/extract-booking-zip.yml
+      - .github/workflows/trigger-extract.txt
 
 permissions:
   contents: write
