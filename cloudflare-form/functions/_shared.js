@@ -127,7 +127,7 @@ export async function proxyBooking(context, action) {
     if (action === "book") {
       const passed = await verifyTurnstile(String(body.turnstile_token || ""), request, env);
       if (!passed) return reply({ error: "human_verification_failed" }, 403);
-      delete body.turnstile_token;
+      // Forward the short-lived token so Supabase independently verifies it.
       const name = String(body.name || "").trim();
       const phone = String(body.phone || "").replace(/[^0-9+]/g, "");
       if (name.length < 2 || name.length > 60 || phone.length < 10 || phone.length > 16) {
@@ -154,7 +154,10 @@ export async function proxyBooking(context, action) {
     upstreamUrl.searchParams.set("service_id", serviceId);
     upstreamUrl.searchParams.set("date", date);
   }
-  if (action === "lookup") upstreamUrl.searchParams.set("reference", reference);
+  if (action === "lookup") {
+    upstreamUrl.searchParams.set("reference", reference);
+    upstreamUrl.searchParams.set("turnstile_token", String(body.turnstile_token || ""));
+  }
 
   const headers = new Headers({
     apikey: config.publishableKey,
