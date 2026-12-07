@@ -75,7 +75,7 @@ function renderServices(services = []) {
   grid.querySelectorAll("[data-service-id]").forEach((button) => button.addEventListener("click", () => {
     state.service = services.find((s) => String(s.id) === button.dataset.serviceId) || null;
     state.date = null; state.time = null;
-    grid.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+    grid.querySelectorAll("button").forEach((b) => { b.setAttribute("aria-pressed", String(b === button)); b.classList.toggle("is-selected", b === button); });
     renderPayment(); renderDates(); renderSlots();
     $("serviceError").textContent = "";
   }));
