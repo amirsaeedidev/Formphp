@@ -1,5 +1,6 @@
 name: Cloudflare booking form CI
 on:
+  workflow_dispatch:
   push:
     branches:
       - cloudflare-supabase-form
