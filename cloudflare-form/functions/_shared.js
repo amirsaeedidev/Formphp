@@ -49,31 +49,6 @@ function checkSameOrigin(request) {
   }
 }
 
-async function verifyTurnstile(token, request, env) {
-  if (env.APP_ENV === "development" && !env.TURNSTILE_SECRET_KEY) return true;
-  const secret = String(env.TURNSTILE_SECRET_KEY || "");
-  if (!secret || !token) return false;
-
-  const body = new URLSearchParams();
-  body.set("secret", secret);
-  body.set("response", token);
-  const remoteIp = request.headers.get("CF-Connecting-IP");
-  if (remoteIp) body.set("remoteip", remoteIp);
-
-  try {
-    const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST",
-      body,
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-    });
-    if (!response.ok) return false;
-    const result = await response.json();
-    return result.success === true;
-  } catch {
-    return false;
-  }
-}
-
 export async function publicConfig({ env }) {
   const siteKey = String(env.TURNSTILE_SITE_KEY || "");
   let supabaseReady = false;
