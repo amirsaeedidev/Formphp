@@ -126,7 +126,8 @@ export async function proxyBooking(context, action) {
     const incoming = new URL(request.url);
     const serviceId = incoming.searchParams.get("service_id") || "";
     const date = incoming.searchParams.get("date") || "";
-    if (!/^\d+$/.test(serviceId) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(serviceId) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       return reply({ error: "invalid_request" }, 400);
     }
     upstreamUrl.searchParams.set("service_id", serviceId);
