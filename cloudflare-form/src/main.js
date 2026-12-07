@@ -169,7 +169,7 @@ async function submitBooking(event) {
     const reference=result.appointment?.reference||result.appointment?.reference_code||"";
     $("successState").hidden=false;$("successMessage").textContent=result.requires_receipt_review?"رسید شما دریافت شد و پس از بررسی، وضعیت نوبت به‌روزرسانی می‌شود.":"درخواست شما ثبت شد.";
     $("bookingCode").textContent=reference;
-    $("bookingForm").querySelectorAll(".form-section,.submit-button,.footer-note").forEach((el)=>el.hidden=true);
+    $("bookingForm").querySelectorAll(".form-section,.payment-section,.submit-button,.footer-note").forEach((el)=>el.hidden=true);
     $("successState").scrollIntoView({behavior:"smooth",block:"center"});
     toast("نوبت با موفقیت ثبت شد.");
   } catch(error) {
