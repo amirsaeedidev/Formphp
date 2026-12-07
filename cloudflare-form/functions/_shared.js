@@ -132,10 +132,7 @@ export async function proxyBooking(context, action) {
     upstreamUrl.searchParams.set("service_id", serviceId);
     upstreamUrl.searchParams.set("date", date);
   }
-  if (action === "lookup") {
-    upstreamUrl.searchParams.set("reference", reference);
-    upstreamUrl.searchParams.set("turnstile_token", String(body.turnstile_token || ""));
-  }
+  if (action === "lookup") upstreamUrl.searchParams.set("reference", reference);
 
   const headers = new Headers({
     apikey: config.publishableKey,
@@ -144,6 +141,7 @@ export async function proxyBooking(context, action) {
   });
   const cloudflareClientIp = request.headers.get("CF-Connecting-IP");
   if (cloudflareClientIp) headers.set("x-forwarded-for", cloudflareClientIp);
+  if (action === "lookup") headers.set("x-turnstile-token", String(body.turnstile_token || ""));
   if (body !== null) headers.set("content-type", "application/json");
 
   try {
