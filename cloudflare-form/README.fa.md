@@ -43,7 +43,7 @@ npx wrangler pages dev dist
    - `PUBLIC_BOOKING_SLUG`: همان slug ذخیره‌شده در اپلیکیشن
    - `TURNSTILE_SITE_KEY`: Site Key ویجت Turnstile
    - `APP_ENV`: مقدار `production`
-7. `TURNSTILE_SECRET_KEY` را فقط از بخش Secrets وارد کند؛ هرگز در Variables عمومی یا Git قرار ندهد.
+7. Secret مربوط به Turnstile را در **Supabase Edge Function Secrets** ذخیره کن؛ در Cloudflare Pages نیازی به Secret Key نیست.
 8. دامنه رایگان `pages.dev` یا دامنه اختصاصی مشتری را در Custom domains اضافه کند.
 
 برای هر آرایشگاه یک Pages project در حساب Cloudflare همان مشتری ساخته می‌شود. برای دامنه اختصاصی، DNS و SSL باید در Cloudflare همان مشتری تنظیم شود.
@@ -66,24 +66,11 @@ Pages Functions فقط درخواست‌ها را به Edge Function موجود 
 
 ## پیش‌نیازهای اتصال Supabase
 
-در پروژه Supabase مشتری باید تمام Migrationهای Nobat PWA Solo اعمال شده باشند و تابع `public-booking` Deploy شده باشد. این تابع در ریپازیتوری فعلی وجود دارد و ثبت نوبت، کد پیگیری، بارگذاری رسید در باکت خصوصی `appointment-receipts` و عدم امکان لغو/تغییر نوبت توسط مشتری را پیاده می‌کند.
+در پروژه Supabase مشتری باید Migrationهای مخزن Nobat PWA Solo اعمال شده باشند و تابع `public-booking` Deploy شده باشد. نسخه تکمیل‌شده این تابع در شاخه `cloudflare-form-integration` داده‌های عمومی سالن، گالری، مکان، اینستاگرام، اطلاعات پرداخت و بیعانه را برمی‌گرداند؛ ثبت رزرو و رسید نیز با RPC اتمیک انجام می‌شود.
 
-برای فراخوانی عمومی این تابع، تنظیم JWT verification آن باید آگاهانه با سیاست پروژه تنظیم شود؛ چون فرم مشتری حساب Auth ندارد. اگر `verify_jwt=false` فعال شود، حفاظت باید در خود تابع (اعتبارسنجی ورودی، Turnstile، محدودیت نرخ پایدار، کنترل slug و محدودیت فایل) اجرا شود. صرف داشتن Publishable Key احراز هویت مشتری محسوب نمی‌شود.
+برای endpoint عمومی، `verify_jwt=false` فقط پس از اعمال Migration امنیتی و تنظیم `TURNSTILE_SECRET_KEY` در Supabase مجاز است. Cloudflare Pages توکن یک‌بارمصرف Turnstile را فقط عبور می‌دهد؛ خود Supabase آن را یک‌بار با Secret اعتبارسنجی می‌کند. Secret در Cloudflare یا Git قرار نمی‌گیرد.
 
-## مواردی که پیش از انتشار عمومی باید در ریپازیتوری Nobat PWA Solo تکمیل شوند
-
-نسخه فعلی تابع `public-booking` اطلاعات نام سالن و فهرست خدمات را برمی‌گرداند؛ اما هنوز همه داده‌های انتخاب‌شده برای فرم جدید را در پاسخ Catalog ارائه نمی‌کند. لازم است تابع به شکل کنترل‌شده این موارد را هم برگرداند:
-
-- تنظیمات `business_settings.booking_form` برای رنگ، متن، ترتیب و نمایش بخش‌ها.
-- لوگو، گالری، Instagram و اطلاعات مکان از تنظیمات پروفایل.
-- تنظیمات کارت/اطلاعات بیعانه و مبلغ بیعانه هر خدمت.
-- بررسی سمت سرور اجباری بودن رسید برای خدماتی که بیعانه دارند.
-- محدودیت نرخ پایدار (نه Map حافظه‌ای) و اعتبارسنجی Turnstile سمت سرور.
-- ثبت اتمیک Appointment، Appointment Service Snapshot و Receipt Record؛ در صورت شکست هر مرحله Rollback کامل.
-- عدم افشای شماره تلفن یا داده مشتری در Lookup؛ فقط کد پیگیری تصادفی با entropy کافی.
-- تست‌های integration برای رقابت رزرو، فایل جعلی، فایل بزرگ، درخواست تکراری و کد پیگیری نامعتبر.
-
-تا تکمیل این موارد، UI می‌تواند با داده‌های فعلی Catalog کار کند، اما بخش‌های پرداخت/گالری/شخصی‌سازی در صورت نبود داده مخفی می‌مانند. این شاخه را قبل از تکمیل قرارداد API و تست روی پروژه آزمایشی به‌عنوان نسخه Production معرفی نکنید.
+مراحل کامل در فایل `docs/CLOUDFLARE_BOOKING_INTEGRATION.fa.md` مخزن Nobat PWA Solo نوشته شده است.
 
 ## امنیت فایل‌ها
 
