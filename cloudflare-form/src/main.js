@@ -65,10 +65,11 @@ function renderServices(services = []) {
   if (!services.length) { grid.innerHTML = '<p class="inline-alert">در حال حاضر خدمتی برای رزرو فعال نیست.</p>'; $("bookingUnavailable").hidden = false; $("bookingUnavailable").textContent = "رزرو آنلاین فعلاً در دسترس نیست."; return; }
   grid.innerHTML = services.map((service) => {
     const image = safeUrl(service.image_url);
-    return `<button type="button" class="service-option" data-service-id="${escapeHtml(service.id)}" aria-pressed="false">
-      ${image ? `<img src="${escapeHtml(image)}" alt="" loading="lazy">` : ""}
-      <span class="service-option-copy"><strong>${escapeHtml(service.title || "خدمت")}</strong><small>${escapeHtml(service.description || "")}</small></span>
-      <span class="service-option-meta"><strong>${money(service.price_toman)}</strong><small>${fa(service.duration_minutes || 0)} دقیقه</small></span>
+    return `<button type="button" class="service-card" data-service-id="${escapeHtml(service.id)}" aria-pressed="false">
+      <strong>${escapeHtml(service.title || "خدمت")}</strong>
+      <span>${escapeHtml(service.description || (fa(service.duration_minutes || 0) + " دقیقه"))}</span>
+      <b>${money(service.price_toman)}</b>
+      <em class="service-hours">${image ? "دارای تصویر خدمت" : ""}</em>
     </button>`;
   }).join("");
   grid.querySelectorAll("[data-service-id]").forEach((button) => button.addEventListener("click", () => {
@@ -102,10 +103,10 @@ function renderDates() {
   const maxDays = Math.min(60, Math.max(1, Number(state.catalog?.max_advance_days || 30)));
   for (let i=0;i<=maxDays;i++) {
     const iso = addDays(today,i); const button = document.createElement("button");
-    button.type="button"; button.className="date-option"; button.dataset.date=iso;
+    button.type="button"; button.className="date-card"; button.dataset.date=iso;
     button.setAttribute("aria-pressed","false");
-    button.innerHTML = `<strong>${i===0?"امروز":i===1?"فردا":fa(new Intl.DateTimeFormat("fa-IR",{weekday:"short",timeZone:"Asia/Tehran"}).format(new Date(iso+"T12:00:00Z")))}</strong><small>${formatDate(iso)}</small>`;
-    button.addEventListener("click",()=>{state.date=iso;state.time=null;grid.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));renderSlots();});
+    button.innerHTML = `<span class="date-day">${i===0?"امروز":i===1?"فردا":fa(new Intl.DateTimeFormat("fa-IR",{weekday:"short",timeZone:"Asia/Tehran"}).format(new Date(iso+"T12:00:00Z")))}</span><strong>${formatDate(iso)}</strong>`;
+    button.addEventListener("click",()=>{state.date=iso;state.time=null;grid.querySelectorAll("button").forEach(b=>{b.setAttribute("aria-pressed",String(b===button));b.classList.toggle("is-selected",b===button);});renderSlots();});
     grid.append(button);
   }
 }
@@ -120,9 +121,13 @@ async function renderSlots() {
     if(!slots.length){grid.innerHTML='<p class="inline-alert">برای این روز ساعت آزادی وجود ندارد.</p>';grid.hidden=false;return;}
     slots.forEach((slot)=>{
       const date=new Date(slot.starts_at);const time=new Intl.DateTimeFormat("fa-IR",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Tehran"}).format(date);
-      const button=document.createElement("button");button.type="button";button.className="time-option";button.textContent=time;
-      button.disabled=!slot.is_available;button.setAttribute("aria-pressed","false");
-      if(slot.is_available)button.addEventListener("click",()=>{state.time=slot.starts_at;grid.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));updateSubmit();});
+      const button=document.createElement("button");button.type="button";button.className="time-card";button.disabled=!slot.is_available;button.setAttribute("aria-pressed","false");
+      const timeLabel=document.createElement("span");timeLabel.className="slot-time";timeLabel.textContent=time;
+      const serviceLabel=document.createElement("span");serviceLabel.className="slot-service";serviceLabel.textContent=state.service.title||"نوبت";
+      const priceLabel=document.createElement("span");priceLabel.className="slot-price";priceLabel.textContent=slot.is_available?"آزاد":(slot.reason||"رزرو شده");
+      button.append(timeLabel,serviceLabel,priceLabel);
+      if(!slot.is_available&&slot.reason==="گذشته")button.classList.add("is-past");
+      if(slot.is_available)button.addEventListener("click",()=>{state.time=slot.starts_at;grid.querySelectorAll("button").forEach(b=>{b.setAttribute("aria-pressed",String(b===button));b.classList.toggle("is-selected",b===button);});updateSubmit();});
       grid.append(button);
     });
     grid.hidden=false;
