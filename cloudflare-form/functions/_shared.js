@@ -78,7 +78,8 @@ export async function publicConfig({ env }) {
   const siteKey = String(env.TURNSTILE_SITE_KEY || "");
   let supabaseReady = false;
   try { getConfig(env); supabaseReady = true; } catch { supabaseReady = false; }
-  const turnstileReady = Boolean(siteKey && (env.TURNSTILE_SECRET_KEY || env.APP_ENV === "development"));
+  // Supabase verifies the single-use token server-side; Pages only needs the public site key.
+  const turnstileReady = Boolean(siteKey);
   return reply({
     configured: supabaseReady && turnstileReady,
     turnstileSiteKey: siteKey,
@@ -125,9 +126,10 @@ export async function proxyBooking(context, action) {
       }
     }
     if (action === "book") {
-      const passed = await verifyTurnstile(String(body.turnstile_token || ""), request, env);
-      if (!passed) return reply({ error: "human_verification_failed" }, 403);
-      // Forward the short-lived token so Supabase independently verifies it.
+      if (!String(body.turnstile_token || "")) {
+        return reply({ error: "human_verification_failed" }, 403);
+      }
+      // Supabase verifies the token exactly once with the private secret.
       const name = String(body.name || "").trim();
       const phone = String(body.phone || "").replace(/[^0-9+]/g, "");
       if (name.length < 2 || name.length > 60 || phone.length < 10 || phone.length > 16) {
@@ -135,8 +137,9 @@ export async function proxyBooking(context, action) {
       }
     }
     if (action === "lookup") {
-      const passed = await verifyTurnstile(String(body.turnstile_token || ""), request, env);
-      if (!passed) return reply({ error: "human_verification_failed" }, 403);
+      if (!String(body.turnstile_token || "")) {
+        return reply({ error: "human_verification_failed" }, 403);
+      }
     }
   }
 
