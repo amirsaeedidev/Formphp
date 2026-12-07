@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "node scripts/copy-assets.mjs && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "typecheck": "node --check src/main.js && node --check functions/_shared.js"
+    "typecheck": "node --check src/main.js && node --check functions/_shared.js && for file in functions/api/*.js; do node --check \"$file\"; done"
   },
   "devDependencies": {
     "vite": "^6.4.1"
