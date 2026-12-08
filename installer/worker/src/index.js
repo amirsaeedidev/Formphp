@@ -363,7 +363,8 @@ async function runInstall(customer, version, env, id) {
 
     await save("turnstile", "running", "ساخت یا بررسی Turnstile Widget");
     turnstileSecret = await ensureTurnstileWidget(customer, cfToken, env, id);
-    await save("turnstile", "done", "Site Key و Secret به‌صورت خودکار ساخته و Secret رمزنگاری شد");
+    await verifyTurnstileSecret(turnstileSecret);
+    await save("turnstile", "done", "Widget ساخته و Secret Key توسط Cloudflare تأیید شد");
 
     await save("pages", "running", "ساخت یا بررسی Pages project");
     if (!customer.pages_project) {
@@ -526,6 +527,20 @@ async function proxyTenantDomain(request, env, host) {
   responseHeaders.set("x-content-type-options", "nosniff");
   responseHeaders.set("referrer-policy", "strict-origin-when-cross-origin");
   return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: responseHeaders });
+}
+
+async function verifyTurnstileSecret(secret) {
+  const body = new URLSearchParams({ secret, response: "datadate-installer-invalid-probe-token" });
+  const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || (result["error-codes"] || []).includes("invalid-input-secret")) {
+    throw new Error("Turnstile Secret Key معتبر نیست یا Cloudflare آن را نپذیرفت.");
+  }
+  return true;
 }
 
 async function ensureTurnstileWidget(customer, cloudflareToken, env, id) {
