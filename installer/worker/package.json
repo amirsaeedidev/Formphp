@@ -1,0 +1,8 @@
+{
+  "name": "datadate-installer",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "hash-wasm": "4.12.0"
+  }
+}
