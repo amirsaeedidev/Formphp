@@ -97,6 +97,7 @@ async function handleApi(request, env, url) {
     const existing = await env.DB.prepare("SELECT value FROM settings WHERE key='admin_password_hash'").first();
     if (existing) return fail("راه‌اندازی اولیه قبلاً انجام شده است.", 409);
     const body = await request.json();
+    if (!env.SETUP_KEY || body.setup_key !== env.SETUP_KEY) return fail("کلید راه‌اندازی اولیه معتبر نیست.", 403);
     if (typeof body.password !== "string" || body.password.length < 14) return fail("رمز اصلی باید حداقل ۱۴ کاراکتر باشد.");
     await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('admin_password_hash', ?)").bind(await passwordHash(body.password)).run();
     const created = await createSession(env);
