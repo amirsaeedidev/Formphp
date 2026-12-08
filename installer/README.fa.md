@@ -109,3 +109,6 @@ npx wrangler@latest deploy
 - تست End-to-End واقعی روی یک پروژه آزمایشی، شامل رزرو، Turnstile، رسید و رهگیری.
 
 تا انجام این موارد، از نصب روی مشتری واقعی و عملیاتی خودداری کن.
+
+
+در Cloudflare Workers Builds، Root Directory را `installer/worker`، Build command را `npm install` و Deploy command را `npx wrangler deploy` قرار بده. وابستگی `hash-wasm` برای محاسبه Hash صحیح Assetهای Pages لازم است.
