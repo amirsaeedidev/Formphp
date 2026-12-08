@@ -9,10 +9,11 @@
 - اعتبارسنجی API Token و نمایش حساب‌های قابل دسترس
 - رمزنگاری AES-GCM توکن‌های Cloudflare قبل از ذخیره در D1
 - ساخت Pages project در حساب Cloudflare مشتری
+- تزریق خودکار متغیرهای عمومی Supabase و Turnstile Site Key به تنظیمات Production پروژه Pages
 - بررسی وضعیت پروژه و پاسخ زنده Catalog فرم
 - ثبت نسخه و آپلود ZIP خروجی Build در R2 خصوصی (حداکثر ۲۵ مگابایت)
 
-**هنوز انجام نمی‌شود:** استخراج ZIP، تزریق خودکار تنظیمات محیطی به Pages، Direct Upload فایل‌های فرم به Pages، تنظیم DNS زیردامنه بین دو اکانت، Rollback واقعی، و همگام‌سازی تنظیمات زنده فرم با اپ. این‌ها مرحله‌های بعدی هستند؛ فعلاً نباید پروژه ساخته‌شده را معادل فرم نصب‌شده و متصل بدانیم.
+**هنوز انجام نمی‌شود:** استخراج ZIP و Direct Upload فایل‌های فرم به Pages، تنظیم DNS زیردامنه بین دو اکانت، Rollback واقعی، و همگام‌سازی تنظیمات زنده فرم با اپ. این‌ها مرحله‌های بعدی هستند؛ فعلاً نباید پروژه ساخته‌شده را معادل فرم نصب‌شده و متصل بدانیم.
 
 ## پیش‌نیازها
 
@@ -23,7 +24,7 @@
   - Account Settings: Read (برای بررسی حساب)
   - Cloudflare Pages: Edit (برای ساخت و مدیریت Pages)
   - در مرحله اتوماسیون DNS، Zone DNS: Edit فقط برای Zone تحت مدیریت خودت اضافه می‌شود.
-- Supabase Project URL و Publishable Key و booking slug همان مشتری.
+- Supabase Project URL، Publishable Key، booking slug و Turnstile Site Key عمومی همان مشتری.
 
 از Global API Key استفاده نکن. توکن هر مشتری باید فقط به همان Account محدود باشد. هیچ Service Role / Secret Key سوپابیس در این پنل لازم نیست.
 
@@ -71,9 +72,9 @@ npx wrangler@latest deploy
 1. در پنل «افزودن مشتری» را بزن.
 2. API Token همان مشتری را وارد و «بررسی توکن» را اجرا کن.
 3. Account ID همان مشتری را انتخاب/وارد کن.
-4. Supabase URL، Publishable Key و booking slug را وارد کن.
+4. Supabase URL، Publishable Key، booking slug و Turnstile Site Key عمومی را وارد کن.
 5. مشتری ذخیره می‌شود؛ توکن Cloudflare در مرورگر نمایش داده نمی‌شود و سمت Worker با AES-GCM رمزنگاری می‌شود.
-6. از کارت مشتری «ساخت Pages Project» را بزن.
+6. از کارت مشتری «ساخت Pages Project» را بزن. پنل متغیرهای Production لازم برای Pages Functions را خودش تنظیم می‌کند؛ Secret مربوط به Turnstile همچنان فقط در Supabase Function Secrets می‌ماند.
 7. پس از آنکه Build فرم روی Pages مستقر شد، «بررسی اتصال» را اجرا کن. وضعیت متصل فقط زمانی ثبت می‌شود که Pages در دسترس باشد و endpoint کاتالوگ فرم پاسخ موفق بدهد.
 
 ## نکته‌های امنیتی
