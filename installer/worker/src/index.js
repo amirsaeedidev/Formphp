@@ -587,7 +587,12 @@ async function handleApi(request, env, url) {
         const result = await runInstall(customer, body.version, env, id);
         return json(result);
       } catch (error) {
-        return fail(error.message || "نصب خودکار کامل نشد.", 502);
+        const message = error.message || "نصب خودکار کامل نشد.";
+        if (!message.includes("همین حالا در حال اجراست")) {
+          await env.DB.prepare("UPDATE customers SET status='attention', install_error=?, install_updated_at=?, updated_at=? WHERE id=?")
+            .bind(message, Date.now(), Date.now(), id).run();
+        }
+        return fail(message, 502);
       }
     }
     if (request.method === "PATCH" && action === "notes") {
