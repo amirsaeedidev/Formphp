@@ -66,7 +66,7 @@
       <div class="dialogHead"><div><h2>ثبت نسخه فرم</h2><p>فعلاً مشخصات و changelog نسخه ذخیره می‌شود.</p></div><button type="button" class="close" data-close>×</button></div>
       <label>شماره نسخه<input name="version" required pattern="\d+\.\d+\.\d+" placeholder="1.1.0"></label>
       <label>عنوان نسخه<input name="title" required></label><label>توضیحات تغییرات<textarea name="changelog" required rows="5"></textarea></label>
-      <label>نسخه قرارداد API<input name="compatibility" value="1"></label>
+      <label>نسخه قرارداد API<input name="compatibility" value="1"></label><label>فایل ZIP خروجی Build<input name="archive" type="file" accept=".zip,application/zip" required></label><small class="wide">فایل ZIP تا ۲۵ مگابایت در فضای خصوصی R2 ذخیره می‌شود؛ انتشار خودکار این فایل در مرحله بعد اضافه می‌شود.</small>
       <div class="dialogActions"><button type="button" class="ghost" data-close>انصراف</button><button class="primary" type="submit">ثبت نسخه</button></div>
     </form></dialog>
     <div id="toast" role="status"></div>
