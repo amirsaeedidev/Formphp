@@ -375,12 +375,30 @@ async function ensureTenantDns(domain, env) {
   if (!domain.endsWith("." + primaryDomain) || domain === "install." + primaryDomain) {
     throw new Error("زیردامنه باید زیر دامنه اصلی " + primaryDomain + " باشد.");
   }
+  const target = "install." + primaryDomain;
   const records = await cloudflare("/zones/" + zoneId + "/dns_records?name=" + encodeURIComponent(domain) + "&per_page=100", zoneToken);
   const existing = (records || []).find(x => x.name === domain);
-  const payload = { type: "CNAME", name: domain, content: "install." + primaryDomain, proxied: true, ttl: 1 };
+  const payload = { type: "CNAME", name: domain, content: target, proxied: true, ttl: 1 };
   if (existing && existing.type !== "CNAME") throw new Error("برای این زیردامنه رکورد DNS از نوع " + existing.type + " وجود دارد؛ ابتدا آن را در Zone مرکزی بررسی کن.");
+  if (existing && existing.content !== target) throw new Error("این زیردامنه قبلاً به مقصد دیگری اشاره می‌کند؛ برای جلوگیری از قطع سرویس آن را خودکار تغییر ندادم.");
   if (existing) await cloudflare("/zones/" + zoneId + "/dns_records/" + existing.id, zoneToken, { method: "PUT", body: JSON.stringify(payload) });
   else await cloudflare("/zones/" + zoneId + "/dns_records", zoneToken, { method: "POST", body: JSON.stringify(payload) });
+
+  const pattern = domain + "/*";
+  const routes = await cloudflare("/zones/" + zoneId + "/workers/routes", zoneToken);
+  const route = (routes || []).find(x => x.pattern === pattern);
+  if (route && route.script && route.script !== "datadate-installer") {
+    throw new Error("برای این دامنه Worker Route دیگری فعال است؛ آن را بررسی کن و سپس نصب را دوباره اجرا کن.");
+  }
+  if (route) {
+    await cloudflare("/zones/" + zoneId + "/workers/routes/" + route.id, zoneToken, {
+      method: "PUT", body: JSON.stringify({ pattern, script: "datadate-installer" })
+    });
+  } else {
+    await cloudflare("/zones/" + zoneId + "/workers/routes", zoneToken, {
+      method: "POST", body: JSON.stringify({ pattern, script: "datadate-installer" })
+    });
+  }
   return true;
 }
 
