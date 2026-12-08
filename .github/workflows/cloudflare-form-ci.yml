@@ -1,4 +1,4 @@
-name: Cloudflare booking form CI
+name: Cloudflare booking form CI and release package
 on:
   workflow_dispatch:
   push:
@@ -15,20 +15,53 @@ on:
       - "installer/**"
       - "assets/**"
       - ".github/workflows/cloudflare-form-ci.yml"
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: cloudflare-form
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: form-repo
+      - uses: actions/checkout@v4
+        with:
+          repository: amirsaeedidev/nobat_pwa_solo
+          ref: cloudflare-form-integration
+          path: nobat-source
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: npm run typecheck
-      - run: npm run build
+      - name: Install form dependencies
+        working-directory: form-repo/cloudflare-form
+        run: npm install
+      - name: Typecheck form and Pages Functions
+        working-directory: form-repo/cloudflare-form
+        run: npm run typecheck
+      - name: Build static form
+        working-directory: form-repo/cloudflare-form
+        run: npm run build
+      - name: Compile Pages Functions for Direct Upload
+        working-directory: form-repo/cloudflare-form
+        run: npx wrangler pages functions build ./functions --outfile=./dist/_worker.js --output-routes-path=./dist/functions-filepath-routing-config.json --build-output-directory=./dist --compatibility-date=2026-12-08
+      - name: Assemble self-contained installation bundle
+        run: |
+          mkdir -p form-release/dist form-release/supabase/migrations form-release/supabase/functions
+          cp -a form-repo/cloudflare-form/dist/. form-release/dist/
+          cp nobat-source/supabase/migrations/20261208100000_cloudflare_public_booking_hardening.sql form-release/supabase/migrations/
+          (cd nobat-source/supabase/functions/public-booking && zip -q -r "$GITHUB_WORKSPACE/form-release/supabase/functions/public-booking.zip" index.ts)
+          cat > form-release/INSTALL-MANIFEST.txt <<'EOF'
+          DataDate automated installer package
+          Required: dist/index.html, dist/_worker.js,
+          supabase/migrations/20261208100000_cloudflare_public_booking_hardening.sql,
+          supabase/functions/public-booking.zip
+          EOF
+          (cd form-release && zip -q -r "$GITHUB_WORKSPACE/form-release.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: form-release-bundle
+          path: form-release.zip
+          if-no-files-found: error
+          retention-days: 14
 
   installer-check:
     runs-on: ubuntu-latest
