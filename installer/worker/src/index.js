@@ -98,6 +98,14 @@ async function applyPagesConfig(customer, token) {
     })
   });
 }
+async function loginRateLimit(request, env) {
+  const ipHash = await sha256(request.headers.get("CF-Connecting-IP") || "unknown-client");
+  const now = Date.now();
+  await env.DB.prepare("DELETE FROM login_attempts WHERE attempted_at < ?").bind(now - 86400000).run();
+  const row = await env.DB.prepare("SELECT COUNT(*) AS total FROM login_attempts WHERE ip_hash=? AND attempted_at>?")
+    .bind(ipHash, now - 900000).first();
+  return { ipHash, blocked: Number(row?.total || 0) >= 8 };
+}
 async function createSession(env) {
   const token = randomToken();
   const csrf = randomToken(24);
@@ -123,9 +131,15 @@ async function handleApi(request, env, url) {
     return json({ ok: true, csrf: created.csrf }, 200, { "set-cookie": setCookie(created.token) });
   }
   if (request.method === "POST" && path === "/api/login") {
+    const limit = await loginRateLimit(request, env);
+    if (limit.blocked) return fail("تعداد تلاش‌های ورود زیاد است. ۱۵ دقیقه دیگر دوباره امتحان کن.", 429);
     const body = await request.json();
     const stored = await env.DB.prepare("SELECT value FROM settings WHERE key='admin_password_hash'").first();
-    if (!stored || !(await verifyPassword(String(body.password || ""), stored.value))) return fail("رمز عبور درست نیست.", 401);
+    if (!stored || !(await verifyPassword(String(body.password || ""), stored.value))) {
+      await env.DB.prepare("INSERT INTO login_attempts (ip_hash, attempted_at) VALUES (?, ?)").bind(limit.ipHash, Date.now()).run();
+      return fail("رمز عبور درست نیست.", 401);
+    }
+    await env.DB.prepare("DELETE FROM login_attempts WHERE ip_hash=?").bind(limit.ipHash).run();
     const created = await createSession(env);
     return json({ ok: true, csrf: created.csrf }, 200, { "set-cookie": setCookie(created.token) });
   }
@@ -275,6 +289,13 @@ export default {
       try { return await handleApi(request, env, url); }
       catch (error) { return fail(error?.message || "خطای داخلی سرور", 500); }
     }
-    return env.ASSETS.fetch(request);
+    const response = await env.ASSETS.fetch(request);
+    const headers = new Headers(response.headers);
+    headers.set("x-content-type-options", "nosniff");
+    headers.set("referrer-policy", "no-referrer");
+    headers.set("x-frame-options", "DENY");
+    headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
+    headers.set("content-security-policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   }
 };
