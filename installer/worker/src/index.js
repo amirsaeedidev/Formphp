@@ -185,7 +185,7 @@ async function handleApi(request, env, url) {
       let formStatus = "not_configured";
       if (pagesUrl && customer.pages_project) {
         try {
-          const r = await fetch(pagesUrl.replace(/\/$/,"") + "/api/config", { headers: { accept: "application/json" } });
+          const r = await fetch(pagesUrl.replace(/\/$/,"") + "/api/catalog", { headers: { accept: "application/json" } });
           formStatus = r.ok ? "reachable" : `http_${r.status}`;
         } catch { formStatus = "unreachable"; }
       }
