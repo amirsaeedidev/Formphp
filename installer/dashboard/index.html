@@ -10,7 +10,7 @@
     <header class="top"><div><div class="eyebrow">DATADATE CONTROL CENTER</div><h1>مرکز مدیریت فرم‌های رزرو</h1><p>مدیریت نصب‌ها، اتصال‌ها و نسخه‌های فرم</p></div><button id="logout" class="ghost hidden">خروج</button></header>
     <section id="auth" class="panel auth hidden">
       <div class="eyebrow">SECURE ADMIN ACCESS</div><h2 id="authTitle">ورود مدیر</h2><p id="authHelp">برای دسترسی به مرکز مدیریت، رمز اصلی را وارد کن.</p>
-      <form id="authForm"><label>رمز اصلی پنل<input id="password" type="password" minlength="14" autocomplete="current-password" required></label><button class="primary" id="authSubmit">ورود امن</button></form>
+      <form id="authForm"><label id="setupKeyWrap" class="hidden">کلید راه‌اندازی اولیه<input id="setupKey" type="password" autocomplete="off"></label><label>رمز اصلی پنل<input id="password" type="password" minlength="14" autocomplete="current-password" required></label><button class="primary" id="authSubmit">ورود امن</button></form>
       <small>این پنل فقط برای مالک است. رمز اصلی را در اختیار مشتری قرار نده.</small>
     </section>
     <section id="app" class="hidden">
