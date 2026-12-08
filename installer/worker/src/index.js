@@ -309,6 +309,23 @@ async function deployPagesRelease(customer, token, release, env) {
   return { deployment_id: body.result?.id || "", url: deploymentUrl };
 }
 
+async function waitForPagesDeployment(customer, token, deploymentId) {
+  if (!deploymentId) throw new Error("Cloudflare شناسه Deployment را برنگرداند.");
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const deployment = await cloudflarePagesRequest(
+      "/accounts/" + customer.account_id + "/pages/projects/" + customer.pages_project + "/deployments/" + deploymentId,
+      token
+    );
+    const status = deployment.latest_stage?.status;
+    if (status === "success") return deployment;
+    if (status === "failure" || status === "canceled") {
+      throw new Error("Cloudflare Pages Deployment با وضعیت " + status + " متوقف شد.");
+    }
+    await new Promise(resolve => setTimeout(resolve, 1500));
+  }
+  throw new Error("مهلت انتظار برای تکمیل Deploy فرم تمام شد؛ وضعیت Deployment را در Cloudflare بررسی کن.");
+}
+
 async function deployPublicBookingFunction(projectRef, token, zipBytes) {
   const form = new FormData();
   form.set("file", new Blob([zipBytes], { type: "application/zip" }), "public-booking.zip");
@@ -411,7 +428,9 @@ async function runInstall(customer, version, env, id) {
     const deployed = await deployPagesRelease(customer, cfToken, release, env);
     await env.DB.prepare("UPDATE customers SET pages_deployment_id=?, pages_url=?, current_version=?, updated_at=? WHERE id=?")
       .bind(deployed.deployment_id, deployed.url || customer.pages_url, version, Date.now(), id).run();
-    await save("deploy", "done", "نسخه فرم روی Pages منتشر شد");
+    await save("deploy", "running", "در انتظار آماده‌شدن Deployment در Cloudflare");
+    await waitForPagesDeployment(customer, cfToken, deployed.deployment_id);
+    await save("deploy", "done", "نسخه فرم روی Pages منتشر و آماده شد");
 
     await save("domain", "running", "اتصال زیردامنه مرکزی");
     await ensureTenantDns(customer.domain, env);
