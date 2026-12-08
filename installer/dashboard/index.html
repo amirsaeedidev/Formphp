@@ -27,9 +27,9 @@
         <div id="empty" class="empty hidden">هنوز مشتری ثبت نشده. اولین مشتری را اضافه کن.</div>
       </section>
       <section id="tab-releases" class="tabPanel hidden">
-        <div class="sectionHead"><div><h2>مدیریت نسخه‌ها</h2><p>ثبت نسخه‌ها و توضیح تغییرات برای آماده‌سازی انتشار</p></div><button id="addRelease" class="primary">＋ ثبت نسخه جدید</button></div>
+        <div class="sectionHead"><div><h2>مدیریت نسخه‌ها</h2><p>بسته Build را از GitHub Actions دریافت و برای نصب مشتری‌ها بارگذاری کن</p></div><button id="addRelease" class="primary">＋ ثبت نسخه جدید</button></div>
         <div id="releaseList" class="releaseList"></div>
-        <p class="notice">فایل ZIP هر نسخه در فضای خصوصی R2 ذخیره می‌شود. انتشار خودکار و Rollback روی Pages در مرحله بعدی تکمیل خواهد شد.</p>
+        <p class="notice">ابتدا Workflow با نام Cloudflare booking form CI and release package را در GitHub اجرا کن و Artifact با نام form-release-bundle را دانلود کن. همان ZIP را اینجا بارگذاری کن؛ بسته باید شامل Build فرم، Pages Worker، Migration دیتابیس و تابع public-booking باشد.</p>
       </section>
       <section id="tab-guide" class="tabPanel hidden">
         <h2>راهنمای راه‌اندازی مرکزی</h2>
@@ -66,10 +66,10 @@
       <div class="dialogActions"><button type="button" class="ghost" data-close>انصراف</button><button class="primary" type="submit">ذخیره مشتری</button></div>
     </form></dialog>
     <dialog id="releaseDialog"><form id="releaseForm" method="dialog">
-      <div class="dialogHead"><div><h2>ثبت نسخه فرم</h2><p>فعلاً مشخصات و changelog نسخه ذخیره می‌شود.</p></div><button type="button" class="close" data-close>×</button></div>
+      <div class="dialogHead"><div><h2>ثبت نسخه فرم</h2><p>ZIP کامل خروجی GitHub Actions را وارد کن؛ این فایل برای نصب خودکار Supabase و Cloudflare استفاده می‌شود.</p></div><button type="button" class="close" data-close>×</button></div>
       <label>شماره نسخه<input name="version" required pattern="\d+\.\d+\.\d+" placeholder="1.1.0"></label>
       <label>عنوان نسخه<input name="title" required></label><label>توضیحات تغییرات<textarea name="changelog" required rows="5"></textarea></label>
-      <label>نسخه قرارداد API<input name="compatibility" value="1"></label><label>فایل ZIP خروجی Build<input name="archive" type="file" accept=".zip,application/zip" required></label><small class="wide">فایل ZIP تا ۲۵ مگابایت در فضای خصوصی R2 ذخیره می‌شود؛ انتشار خودکار این فایل در مرحله بعد اضافه می‌شود.</small>
+      <label>نسخه قرارداد API<input name="compatibility" value="1"></label><label>فایل ZIP خروجی Build<input name="archive" type="file" accept=".zip,application/zip" required></label><small class="wide">فقط ZIP خروجی form-release-bundle را وارد کن. فایل حداکثر ۲۵ مگابایت و در R2 خصوصی ذخیره می‌شود.</small>
       <div class="dialogActions"><button type="button" class="ghost" data-close>انصراف</button><button class="primary" type="submit">ثبت نسخه</button></div>
     </form></dialog>
     <div id="toast" role="status"></div>
