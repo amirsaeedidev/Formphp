@@ -21,6 +21,7 @@
 ## پیش‌نیازها
 
 - یک حساب Cloudflare اصلی که Zone دامنه `datadate.ir` روی آن است.
+- API Token مرکزی با دسترسی‌های Zone DNS Edit و Workers Routes Edit فقط روی Zone `datadate.ir`؛ مقدار آن به‌عنوان Secret با نام `PRIMARY_ZONE_TOKEN` ثبت می‌شود.
 - Node.js 20+ و Wrangler.
 - D1 Database و R2 Bucket در حساب اصلی.
 - برای هر مشتری: Cloudflare API Token اختصاصی با دسترسی‌های حداقلی:
@@ -55,12 +56,15 @@ npx wrangler@latest r2 bucket create datadate-installer-releases
 npx wrangler@latest d1 migrations apply datadate-installer --remote
 ```
 
-دو Secret بساز:
+سه Secret بساز:
 
 ```bash
 openssl rand -base64 32 | npx wrangler@latest secret put ENCRYPTION_KEY
 openssl rand -hex 32 | npx wrangler@latest secret put SETUP_KEY
+npx wrangler@latest secret put PRIMARY_ZONE_TOKEN
 ```
+
+قبل از Deploy، مقدار `PRIMARY_ZONE_ID` را در `wrangler.toml` با Zone ID دامنه `datadate.ir` جایگزین کن. Token مرکزی فقط برای ساخت CNAME و Worker Route زیردامنه‌های مشتری استفاده می‌شود.
 
 کلید دوم را موقتاً نگه دار؛ هنگام اولین ورود به پنل، آن را به همراه رمز اصلی وارد می‌کنی. رمز اصلی حداقل ۱۴ کاراکتر باشد. پس از راه‌اندازی اولیه می‌توانی Secret مربوط به SETUP_KEY را حذف کنی.
 
@@ -84,7 +88,7 @@ npx wrangler@latest deploy
 5. «بررسی توکن» و «بررسی دسترسی Supabase» را اجرا کن، سپس مشتری را ذخیره کن.
 6. روی «نصب و اتصال خودکار» بزن. پنل پروژه Pages را می‌سازد، Migration را اعمال می‌کند، Turnstile Secret را در Supabase ثبت می‌کند، تابع `public-booking` را Deploy می‌کند، فرم را منتشر می‌کند و Catalog واقعی را تست می‌کند.
 
-**توجه:** تا وقتی Workflow و بسته انتشار را ایجاد و بارگذاری نکرده‌ای، دکمه نصب فعال نخواهد شد. اتصال دامنه اختصاصی `datadate.ir` هنوز خودکار نشده و در این مرحله آدرس `pages.dev` برای تست استفاده می‌شود.
+**توجه:** تا وقتی Workflow و بسته انتشار را ایجاد و بارگذاری نکرده‌ای، دکمه نصب فعال نخواهد شد. هنگام نصب، پنل در Zone مرکزی CNAME زیردامنه مشتری را می‌سازد و Worker Route اختصاصی همان hostname را به `datadate-installer` متصل می‌کند؛ سپس درخواست‌ها را به Pages پروژه مشتری Proxy می‌کند.
 
 ## نکته‌های امنیتی
 
@@ -96,7 +100,6 @@ npx wrangler@latest deploy
 
 ## موارد باقی‌مانده
 
-- اتصال خودکار زیردامنه‌های `datadate.ir` به Pages مشتری از طریق Proxy/DNS مرکزی؛ چون Zone دامنه در حساب اصلی است و Pages در حساب مشتری قرار دارد.
 - Rollback نسخه‌های Pages از داخل پنل.
 - تست End-to-End واقعی روی یک پروژه آزمایشی، شامل رزرو، Turnstile، رسید و رهگیری.
 - اجرای D1 Migration شماره 0002 روی Worker مرکزی پس از به‌روزرسانی کد.
