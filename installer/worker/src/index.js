@@ -653,7 +653,7 @@ async function handleApi(request, env, url) {
     if (!/^[a-z0-9][a-z0-9-]{1,48}$/.test(b.slug)) return fail("شناسه مشتری فقط حروف کوچک انگلیسی، عدد و خط تیره باشد.");
     const primaryDomain = String(env.PRIMARY_DOMAIN || "datadate.ir").toLowerCase();
     const requestedDomain = String(b.domain || (b.slug + "." + primaryDomain)).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
-    if (!requestedDomain.endsWith("." + primaryDomain) || requestedDomain === "install." + primaryDomain || !/^[a-z0-9.-]+$/.test(requestedDomain)) return fail("زیردامنه باید یک hostname معتبر زیر " + primaryDomain + " باشد.");
+    if (!requestedDomain.endsWith("." + primaryDomain) || requestedDomain.split(".").length !== primaryDomain.split(".").length + 1 || requestedDomain === "install." + primaryDomain || !/^[a-z0-9-]+\.[a-z0-9.-]+$/.test(requestedDomain)) return fail("دامنه باید یک زیردامنه مستقیم مثل ali." + primaryDomain + " باشد.");
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(b.supabase_url)) return fail("آدرس Supabase معتبر نیست.");
     if (!/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/i.test(b.booking_slug)) return fail("Booking Slug باید ۳ تا ۶۴ کاراکتر و فقط شامل حروف، عدد و خط تیره باشد.");
     const verified = await cloudflare("/user/tokens/verify", b.cloudflare_token);
