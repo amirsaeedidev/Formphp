@@ -6,11 +6,13 @@ on:
       - cloudflare-supabase-form
     paths:
       - "cloudflare-form/**"
+      - "installer/**"
       - "assets/**"
       - ".github/workflows/cloudflare-form-ci.yml"
   pull_request:
     paths:
       - "cloudflare-form/**"
+      - "installer/**"
       - "assets/**"
       - ".github/workflows/cloudflare-form-ci.yml"
 jobs:
@@ -27,3 +29,15 @@ jobs:
       - run: npm install
       - run: npm run typecheck
       - run: npm run build
+
+  installer-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check installer Worker syntax
+        run: node --check installer/worker/src/index.js
+      - name: Check installer dashboard syntax
+        run: node --check installer/dashboard/app.js
