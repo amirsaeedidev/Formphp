@@ -481,9 +481,16 @@ async function runInstall(customer, version, env, id) {
     if (!catalogResponse.ok || !catalog.business || !Array.isArray(catalog.services)) {
       throw new Error("اتصال به Catalog سوپابیس موفق نشد: " + (catalog.error || catalogResponse.status));
     }
-    const domainConfigResponse = await fetch(domainBase + "/api/config", { headers: { accept: "application/json" } });
-    const domainConfig = await domainConfigResponse.json().catch(() => ({}));
-    if (!domainConfigResponse.ok || domainConfig.configured !== true) throw new Error("دامنه اختصاصی به Worker مرکزی متصل نشد.");
+    let domainConfigResponse = null, domainConfig = {};
+    for (let attempt = 0; attempt < 6; attempt++) {
+      try {
+        domainConfigResponse = await fetch(domainBase + "/api/config", { headers: { accept: "application/json" } });
+        domainConfig = await domainConfigResponse.json().catch(() => ({}));
+        if (domainConfigResponse.ok && domainConfig.configured === true) break;
+      } catch {}
+      if (attempt < 5) await new Promise(resolve => setTimeout(resolve, 1500));
+    }
+    if (!domainConfigResponse?.ok || domainConfig.configured !== true) throw new Error("دامنه اختصاصی پس از چند تلاش به Worker مرکزی متصل نشد.");
     await save("test", "done", "Catalog دریافت شد؛ " + catalog.services.length + " خدمت پیدا شد و دامنه اختصاصی پاسخ می‌دهد");
     await env.DB.prepare("UPDATE customers SET status='connected', last_checked_at=?, install_error='', updated_at=? WHERE id=?")
       .bind(Date.now(), Date.now(), id).run();
