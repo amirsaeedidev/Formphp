@@ -323,8 +323,8 @@ async function deployPagesRelease(customer, token, release, env) {
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok || body.success === false) throw new Error(body.errors?.[0]?.message || ("Pages deployment (" + response.status + ")"));
-  const deploymentUrl = body.result?.url ? "https://" + body.result.url.replace(/^https?:\/\//,"") : customer.pages_url;
-  return { deployment_id: body.result?.id || "", url: deploymentUrl };
+  const stablePagesUrl = customer.pages_url || ("https://" + customer.pages_project + ".pages.dev");
+  return { deployment_id: body.result?.id || "", url: stablePagesUrl, deployment_url: body.result?.url || "" };
 }
 
 async function waitForPagesDeployment(customer, token, deploymentId) {
