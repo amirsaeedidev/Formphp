@@ -389,6 +389,9 @@ async function runInstall(customer, version, env, id) {
     if (!customer.pages_project) {
       const projects = await cloudflare("/accounts/" + customer.account_id + "/pages/projects?per_page=50", cfToken);
       let project = (projects || []).find(x => x.name === customer.slug);
+      if (project) {
+        project = await cloudflare("/accounts/" + customer.account_id + "/pages/projects/" + customer.slug, cfToken);
+      }
       if (project?.source?.type && project.source.type !== "direct_upload") {
         throw new Error("Pages project موجود به GitHub/GitLab متصل است و قابل تبدیل به Direct Upload نیست؛ نام پروژه جدیدی انتخاب کن.");
       }
