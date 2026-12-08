@@ -27,9 +27,10 @@
 - برای هر مشتری: Cloudflare API Token اختصاصی با دسترسی‌های حداقلی:
   - Account Settings: Read (برای بررسی حساب)
   - Cloudflare Pages: Edit (برای ساخت و مدیریت Pages)
+  - Turnstile Sites: Write (برای ساخت خودکار Widget مشتری)
   - در مرحله اتوماسیون DNS، Zone DNS: Edit فقط برای Zone تحت مدیریت خودت اضافه می‌شود.
 - Supabase Project URL، Publishable Key، booking slug و Turnstile Site Key عمومی همان مشتری.
-- Supabase Personal Access Token محدود به همان پروژه با مجوزهای Project Read، Database Migrations Write، Edge Functions Write و Edge Function Secrets Write. توکن در D1 رمزنگاری می‌شود.
+- Supabase Personal Access Token محدود به همان پروژه با مجوزهای Project Read، API Keys/Secrets Read، Database Migrations Write، Edge Functions Write و Edge Function Secrets Write. توکن در D1 رمزنگاری می‌شود.
 - Turnstile Secret Key همان Widget؛ در D1 رمزنگاری و هنگام نصب فقط در Supabase ثبت می‌شود. هرگز به Pages یا مرورگر ارسال نمی‌شود.
 
 از Global API Key استفاده نکن. توکن هر مشتری باید فقط به همان Account محدود باشد. هیچ Service Role / Secret Key سوپابیس در این پنل لازم نیست.
@@ -84,7 +85,7 @@ npx wrangler@latest deploy
 4. «افزودن مشتری» را بزن و اطلاعات را وارد کن:
    - Cloudflare API Token محدود به Account مشتری با مجوز Account Read و Pages Write.
    - Supabase Project URL و PAT با مجوز Project Read، Database Migrations Write، Edge Functions Write و Edge Function Secrets Write.
-   - Publishable Key، booking slug، Turnstile Site Key و Turnstile Secret همان Widget.
+   - booking slug؛ Publishable Key با PAT خوانده می‌شود و Turnstile Widget به‌همراه Site Key و Secret به‌صورت خودکار در Cloudflare ساخته می‌شود.
 5. «بررسی توکن» و «بررسی دسترسی Supabase» را اجرا کن، سپس مشتری را ذخیره کن.
 6. روی «نصب و اتصال خودکار» بزن. پنل پروژه Pages را می‌سازد، Migration را اعمال می‌کند، Turnstile Secret را در Supabase ثبت می‌کند، تابع `public-booking` را Deploy می‌کند، فرم را منتشر می‌کند و Catalog واقعی را تست می‌کند.
 
