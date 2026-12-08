@@ -391,6 +391,10 @@ async function runInstall(customer, version, env, id) {
       if (project?.source?.type && project.source.type !== "direct_upload") {
         throw new Error("Pages project موجود به GitHub/GitLab متصل است و قابل تبدیل به Direct Upload نیست؛ نام پروژه جدیدی انتخاب کن.");
       }
+      const existingMessage = project?.latest_deployment?.deployment_trigger?.metadata?.commit_message || "";
+      if (project?.latest_deployment && !String(existingMessage).startsWith("DataDate release ")) {
+        throw new Error("یک Pages project با همین نام و Deployment غیرمرتبط پیدا شد؛ برای جلوگیری از بازنویسی آن، Slug دیگری انتخاب کن.");
+      }
       if (!project) {
         project = await cloudflare("/accounts/" + customer.account_id + "/pages/projects", cfToken, {
           method: "POST", body: JSON.stringify({ name: customer.slug, production_branch: "main" })
