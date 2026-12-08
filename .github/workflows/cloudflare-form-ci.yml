@@ -49,6 +49,18 @@ jobs:
           mkdir -p form-release/dist form-release/supabase/migrations form-release/supabase/functions
           cp -a form-repo/cloudflare-form/dist/. form-release/dist/
           cp nobat-source/supabase/migrations/20261208100000_cloudflare_public_booking_hardening.sql form-release/supabase/migrations/
+          cat >> form-release/supabase/migrations/20261208100000_cloudflare_public_booking_hardening.sql <<'SQL'
+
+          -- Ensure the private receipt bucket exists for public booking uploads.
+          insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+          values ('appointment-receipts', 'appointment-receipts', false, 5242880,
+            array['image/jpeg','image/png','image/webp']::text[])
+          on conflict (id) do update set
+            name = excluded.name,
+            public = false,
+            file_size_limit = excluded.file_size_limit,
+            allowed_mime_types = excluded.allowed_mime_types;
+          SQL
           (cd nobat-source/supabase/functions/public-booking && zip -q -r "$GITHUB_WORKSPACE/form-release/supabase/functions/public-booking.zip" index.ts)
           cat > form-release/INSTALL-MANIFEST.txt <<'EOF'
           DataDate automated installer package
