@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111827"><title>DataDate | مدیریت فرم‌ها</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="top"><div><div class="eyebrow">DATADATE CONTROL CENTER</div><h1>مرکز مدیریت فرم‌های رزرو</h1><p>مدیریت نصب‌ها، اتصال‌ها و نسخه‌های فرم</p></div><button id="logout" class="ghost hidden">خروج</button></header>
+    <section id="auth" class="panel auth hidden">
+      <div class="eyebrow">SECURE ADMIN ACCESS</div><h2 id="authTitle">ورود مدیر</h2><p id="authHelp">برای دسترسی به مرکز مدیریت، رمز اصلی را وارد کن.</p>
+      <form id="authForm"><label>رمز اصلی پنل<input id="password" type="password" minlength="14" autocomplete="current-password" required></label><button class="primary" id="authSubmit">ورود امن</button></form>
+      <small>این پنل فقط برای مالک است. رمز اصلی را در اختیار مشتری قرار نده.</small>
+    </section>
+    <section id="app" class="hidden">
+      <div class="stats">
+        <article class="stat"><span>کل مشتری‌ها</span><strong id="countAll">۰</strong></article>
+        <article class="stat"><span>متصل و فعال</span><strong id="countConnected">۰</strong></article>
+        <article class="stat"><span>نیازمند بررسی</span><strong id="countAttention">۰</strong></article>
+        <article class="stat"><span>نسخه‌های فرم</span><strong id="countReleases">۰</strong></article>
+      </div>
+      <nav class="tabs"><button class="tab active" data-tab="customers">مشتری‌ها و نصب‌ها</button><button class="tab" data-tab="releases">نسخه‌های فرم</button><button class="tab" data-tab="guide">راهنمای نصب</button></nav>
+      <section id="tab-customers" class="tabPanel">
+        <div class="sectionHead"><div><h2>مشتری‌ها</h2><p>وضعیت اتصال، دامنه و پروژه‌های Cloudflare</p></div><button id="addCustomer" class="primary">＋ افزودن مشتری</button></div>
+        <div id="customerList" class="customerList"></div>
+        <div id="empty" class="empty hidden">هنوز مشتری ثبت نشده. اولین مشتری را اضافه کن.</div>
+      </section>
+      <section id="tab-releases" class="tabPanel hidden">
+        <div class="sectionHead"><div><h2>مدیریت نسخه‌ها</h2><p>ثبت نسخه‌ها و توضیح تغییرات برای آماده‌سازی انتشار</p></div><button id="addRelease" class="primary">＋ ثبت نسخه جدید</button></div>
+        <div id="releaseList" class="releaseList"></div>
+        <p class="notice">در این مرحله فهرست نسخه‌ها و سازگاری ثبت می‌شود. آپلود Build و انتشار مستقیم روی Pages در گام بعدی به موتور انتشار اضافه خواهد شد.</p>
+      </section>
+      <section id="tab-guide" class="tabPanel hidden">
+        <h2>راهنمای راه‌اندازی مرکزی</h2>
+        <ol class="guide">
+          <li>برای Worker مرکزی یک D1 Database بساز و شناسه‌اش را در <code>wrangler.toml</code> قرار بده.</li>
+          <li>Migrationها را با Wrangler روی D1 اجرا کن.</li>
+          <li>یک کلید AES-256 تصادفی بساز و به‌عنوان Secret با نام <code>ENCRYPTION_KEY</code> ثبت کن.</li>
+          <li>Worker را Deploy کن و دامنه <code>install.datadate.ir</code> را به آن وصل کن.</li>
+          <li>در اولین ورود، رمز اصلی قوی بساز. این رمز فقط برای پنل مرکزی است.</li>
+          <li>برای هر مشتری یک Cloudflare API Token محدود به همان Account با دسترسی Pages Edit بساز. Token را در فرم افزودن مشتری وارد کن.</li>
+          <li>اطلاعات Supabase همان مشتری را وارد کن. Publishable Key عمومی است؛ Service Role و Secret Key را هرگز وارد این پنل یا فرم نکن.</li>
+          <li>اتصال Cloudflare را بررسی کن، پروژه Pages را بساز و پس از استقرار فرم، بررسی سلامت را اجرا کن.</li>
+        </ol>
+        <div class="notice"><b>محدودیت فعلی:</b> ساخت پروژه Pages و ثبت/پایش مشتری در این نسخه انجام می‌شود؛ Build و Direct Upload خودکار فرم، اتصال DNS بین اکانت‌ها و API کنترل تنظیمات زنده فرم در مراحل بعدی تکمیل می‌شوند.</div>
+      </section>
+    </section>
+    <dialog id="customerDialog"><form id="customerForm" method="dialog">
+      <div class="dialogHead"><div><h2>افزودن مشتری و اتصال Cloudflare</h2><p>توکن فقط سمت Worker رمزنگاری و نگهداری می‌شود.</p></div><button type="button" class="close" data-close>×</button></div>
+      <div class="formGrid">
+        <label>نام مشتری / سالن<input name="name" required placeholder="مثلاً آرایشگاه علی"></label>
+        <label>شناسه یکتا<input name="slug" required pattern="[a-z0-9][a-z0-9-]{1,48}" placeholder="ali-salon"></label>
+        <label>زیردامنه موردنظر<input name="domain" placeholder="ali.datadate.ir"></label>
+        <label>Cloudflare Account ID<input name="account_id" required></label>
+        <label class="wide">Cloudflare API Token<input name="cloudflare_token" type="password" required autocomplete="off"></label>
+        <div class="wide"><button type="button" id="verifyToken" class="secondary">بررسی توکن و دریافت اکانت‌ها</button><div id="verifyResult" class="hint"></div></div>
+        <label>Supabase Project URL<input name="supabase_url" type="url" required placeholder="https://xxxx.supabase.co"></label>
+        <label>Publishable Key<input name="publishable_key" required></label>
+        <label>Booking Slug<input name="booking_slug" required></label>
+        <label>نام Pages Project (اختیاری)<input name="pages_project" placeholder="خودکار از شناسه مشتری"></label>
+      </div>
+      <div class="dialogActions"><button type="button" class="ghost" data-close>انصراف</button><button class="primary" type="submit">ذخیره مشتری</button></div>
+    </form></dialog>
+    <dialog id="releaseDialog"><form id="releaseForm" method="dialog">
+      <div class="dialogHead"><div><h2>ثبت نسخه فرم</h2><p>فعلاً مشخصات و changelog نسخه ذخیره می‌شود.</p></div><button type="button" class="close" data-close>×</button></div>
+      <label>شماره نسخه<input name="version" required pattern="\d+\.\d+\.\d+" placeholder="1.1.0"></label>
+      <label>عنوان نسخه<input name="title" required></label><label>توضیحات تغییرات<textarea name="changelog" required rows="5"></textarea></label>
+      <label>نسخه قرارداد API<input name="compatibility" value="1"></label>
+      <div class="dialogActions"><button type="button" class="ghost" data-close>انصراف</button><button class="primary" type="submit">ثبت نسخه</button></div>
+    </form></dialog>
+    <div id="toast" role="status"></div>
+    <footer>DataDate Installer · Private control panel</footer>
+  </main><script src="/app.js" defer></script>
+</body></html>
