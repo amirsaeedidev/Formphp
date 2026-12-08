@@ -30,7 +30,7 @@
   - Turnstile Sites: Write (برای ساخت خودکار Widget مشتری)
   - در مرحله اتوماسیون DNS، Zone DNS: Edit فقط برای Zone تحت مدیریت خودت اضافه می‌شود.
 - Supabase Project URL، Publishable Key، booking slug و Turnstile Site Key عمومی همان مشتری.
-- Supabase Personal Access Token محدود به همان پروژه با مجوزهای Project Read، API Keys/Secrets Read، Database Migrations Write، Edge Functions Write و Edge Function Secrets Write. توکن در D1 رمزنگاری می‌شود.
+- Supabase Personal Access Token محدود به همان پروژه با مجوزهای Project Read، Secrets Read، Database Write (برای SQL Query API)، Edge Functions Write و Edge Function Secrets Write. توکن در D1 رمزنگاری می‌شود.
 - Turnstile Secret Key همان Widget؛ در D1 رمزنگاری و هنگام نصب فقط در Supabase ثبت می‌شود. هرگز به Pages یا مرورگر ارسال نمی‌شود.
 
 از Global API Key استفاده نکن. توکن هر مشتری باید فقط به همان Account محدود باشد. هیچ Service Role / Secret Key سوپابیس در این پنل لازم نیست.
