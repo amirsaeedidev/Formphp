@@ -182,7 +182,7 @@ async function handleApi(request, env, url) {
       .bind(id,b.name.trim(),b.slug.trim(),(b.domain||"").trim(),b.account_id,account.name,encrypted,b.supabase_url,b.publishable_key,b.booking_slug,b.turnstile_site_key,"","", "", "pending",(b.notes||"").trim(),Date.now(),Date.now()).run();
     return json({ ok: true, id });
   }
-  const customerMatch = path.match(/^\/api\/customers\/([0-9a-f-]+)(?:\/(check|create-pages|notes))?$/i);
+  const customerMatch = path.match(/^\/api\/customers\/([0-9a-f-]+)(?:\/(check|create-pages|configure-pages|notes))?$/i);
   if (customerMatch) {
     const [, id, action] = customerMatch;
     const customer = await env.DB.prepare("SELECT * FROM customers WHERE id=?").bind(id).first();
