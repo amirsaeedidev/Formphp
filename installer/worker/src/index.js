@@ -463,7 +463,7 @@ async function handleApi(request, env, url) {
     if (!customer) return fail("مشتری پیدا نشد.", 404);
     if (request.method === "POST" && action === "install") {
       const body = await request.json().catch(() => ({}));
-      if (typeof body.version !== "string" || !/^\\d+\\.\\d+\\.\\d+$/.test(body.version)) return fail("نسخه انتشار را انتخاب کن.");
+      if (typeof body.version !== "string" || !/^\d+\.\d+\.\d+$/.test(body.version)) return fail("نسخه انتشار را انتخاب کن.");
       try {
         const result = await runInstall(customer, body.version, env, id);
         return json(result);
