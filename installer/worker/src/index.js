@@ -563,7 +563,7 @@ async function handleApi(request, env, url) {
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(b.supabase_url)) return fail("آدرس Supabase معتبر نیست.");
     const verified = await cloudflare("/user/tokens/verify", b.cloudflare_token);
     if (verified.status !== "active") return fail("Cloudflare API Token فعال نیست.", 422);
-    const accounts = await cloudflare("/accounts?per_page=100", b.cloudflare_token);
+    const accounts = await cloudflare("/accounts?per_page=50", b.cloudflare_token);
     const account = (accounts || []).find(a => a.id === b.account_id);
     if (!account) return fail("این Token به Account ID انتخاب‌شده دسترسی ندارد.", 403);
     const parsedSupabase = new URL(b.supabase_url);
