@@ -199,7 +199,7 @@ async function handleApi(request, env, url) {
     const id = crypto.randomUUID();
     await env.DB.prepare(`INSERT INTO customers
       (id,name,slug,domain,account_id,account_name,cloudflare_token_enc,supabase_url,publishable_key,booking_slug,turnstile_site_key,supabase_access_token_enc,turnstile_secret_enc,project_ref,pages_project,pages_url,current_version,status,notes,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(id,b.name.trim(),b.slug.trim(),(b.domain||"").trim(),b.account_id,account.name,encrypted,b.supabase_url,b.publishable_key,b.booking_slug,b.turnstile_site_key,supabaseTokenEncrypted,turnstileSecretEncrypted,projectRef,"","", "", "pending",(b.notes||"").trim(),Date.now(),Date.now()).run();
     return json({ ok: true, id });
   }
