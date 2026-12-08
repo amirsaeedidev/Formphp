@@ -782,15 +782,16 @@ async function handleApi(request, env, url) {
       if (pagesUrl && customer.pages_project) {
         try {
           const r = await fetch(pagesUrl.replace(/\/$/,"") + "/api/catalog", { headers: { accept: "application/json" } });
-          formStatus = r.ok ? "reachable" : "http_" + r.status;
+          const body = await r.json().catch(() => ({}));
+          formStatus = r.ok && body.business && Array.isArray(body.services) ? "reachable" : "unreachable";
         } catch { formStatus = "unreachable"; }
       }
       let domainStatus = "not_configured";
       if (customer.domain) {
         try {
-          const r = await fetch("https://" + customer.domain + "/api/config", { headers: { accept: "application/json" } });
+          const r = await fetch("https://" + customer.domain + "/api/catalog", { headers: { accept: "application/json" } });
           const body = await r.json().catch(() => ({}));
-          domainStatus = r.ok && body.configured === true ? "reachable" : "unreachable";
+          domainStatus = r.ok && body.business && Array.isArray(body.services) ? "reachable" : "unreachable";
         } catch { domainStatus = "unreachable"; }
       }
       const status = cfStatus === "connected" && formStatus === "reachable" && domainStatus === "reachable" ? "connected" : cfStatus === "error" ? "error" : "attention";
