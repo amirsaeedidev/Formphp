@@ -74,13 +74,17 @@ npx wrangler@latest deploy
 
 ## نصب مشتری
 
-1. در پنل «افزودن مشتری» را بزن.
-2. API Token همان مشتری را وارد و «بررسی توکن» را اجرا کن.
-3. Account ID همان مشتری را انتخاب/وارد کن.
-4. Supabase URL، Publishable Key، booking slug و Turnstile Site Key عمومی را وارد کن.
-6. مشتری ذخیره می‌شود؛ Cloudflare Token، Supabase PAT و Turnstile Secret در Worker با AES-GCM رمزنگاری و در D1 ذخیره می‌شوند.
-7. در این نسخه، ساخت Pages Project و تزریق متغیرهای عمومی انجام می‌شود؛ این کار به‌تنهایی به معنی نصب فرم یا راه‌اندازی Supabase نیست.
-8. تا وقتی Migrationها، Edge Function، فایل‌های فرم و دامنه به‌صورت خودکار نصب نشده‌اند، از این نسخه برای مشتری واقعی استفاده نکن.
+1. در GitHub Actions، Workflow با نام `Cloudflare booking form CI and release package` را اجرا کن.
+2. Artifact با نام `form-release-bundle` را دانلود کن.
+3. در پنل مرکزی، تب «نسخه‌های فرم» را باز کن و ZIP را با شماره نسخه جدید بارگذاری کن.
+4. «افزودن مشتری» را بزن و اطلاعات را وارد کن:
+   - Cloudflare API Token محدود به Account مشتری با مجوز Account Read و Pages Write.
+   - Supabase Project URL و PAT با مجوز Project Read، Database Migrations Write، Edge Functions Write و Edge Function Secrets Write.
+   - Publishable Key، booking slug، Turnstile Site Key و Turnstile Secret همان Widget.
+5. «بررسی توکن» و «بررسی دسترسی Supabase» را اجرا کن، سپس مشتری را ذخیره کن.
+6. روی «نصب و اتصال خودکار» بزن. پنل پروژه Pages را می‌سازد، Migration را اعمال می‌کند، Turnstile Secret را در Supabase ثبت می‌کند، تابع `public-booking` را Deploy می‌کند، فرم را منتشر می‌کند و Catalog واقعی را تست می‌کند.
+
+**توجه:** تا وقتی Workflow و بسته انتشار را ایجاد و بارگذاری نکرده‌ای، دکمه نصب فعال نخواهد شد. اتصال دامنه اختصاصی `datadate.ir` هنوز خودکار نشده و در این مرحله آدرس `pages.dev` برای تست استفاده می‌شود.
 
 ## نکته‌های امنیتی
 
@@ -90,23 +94,11 @@ npx wrangler@latest deploy
 - از پنل مرکزی اسکرین‌شات یا خروجی شامل توکن محرمانه نمی‌سازیم.
 - قبل از استفاده عملی، Cloudflare Access را فعال کن و یک بار فرآیند بازیابی رمز/توکن را تست کن.
 
-## ادامه توسعه
+## موارد باقی‌مانده
 
-مرحله بعدی موتور Release است: دریافت ZIP، اعتبارسنجی manifest، استخراج امن، آپلود فایل‌های Build از طریق Pages Direct Upload API، تزریق تنظیمات همان مشتری، اتصال hostname و نگهداری deployment id برای Rollback. Pages API از Direct Upload پشتیبانی می‌کند؛ پروژه Direct Upload و Git-integrated قابل تبدیل به یکدیگر نیستند، پس نوع پروژه باید از ابتدا یکسان انتخاب شود.
+- اتصال خودکار زیردامنه‌های `datadate.ir` به Pages مشتری از طریق Proxy/DNS مرکزی؛ چون Zone دامنه در حساب اصلی است و Pages در حساب مشتری قرار دارد.
+- Rollback نسخه‌های Pages از داخل پنل.
+- تست End-to-End واقعی روی یک پروژه آزمایشی، شامل رزرو، Turnstile، رسید و رهگیری.
+- اجرای D1 Migration شماره 0002 روی Worker مرکزی پس از به‌روزرسانی کد.
 
-
-## بسته انتشار خودکار
-
-Workflow در `.github/workflows/cloudflare-form-ci.yml` علاوه بر typecheck، Build و Pages Functions را کامپایل می‌کند و ZIP استاندارد `form-release-bundle` را می‌سازد. اگر مخزن `nobat_pwa_solo` خصوصی باشد، Repository Secret با نام `NOBAT_REPO_TOKEN` در GitHub تعریف کن تا Workflow بتواند سورس Migration و تابع را دریافت کند.
-
-ساختار ZIP مورد انتظار:
-- `dist/index.html`
-- `dist/_worker.js`
-- `dist/functions-filepath-routing-config.json`
-- `supabase/migrations/20261208100000_cloudflare_public_booking_hardening.sql`
-- `supabase/functions/public-booking.zip`
-
-بعد از اضافه‌شدن Migration جدید D1، روی Worker مرکزی این دستور را دوباره اجرا کن:
-`npx wrangler d1 migrations apply datadate-installer --remote`
-
-نکته: نصب خودکار از Supabase Management API استفاده می‌کند. PAT باید مجوزهای لازم برای Migration، Deploy تابع و Secrets را داشته باشد؛ اگر Supabase دسترسی Migration را برای آن پروژه/حساب محدود کرده باشد، نصب متوقف و خطای واقعی را ثبت می‌کند. هیچ‌گاه در این حالت وضعیت «متصل» نمایش داده نمی‌شود.
+تا انجام این موارد، از نصب روی مشتری واقعی و عملیاتی خودداری کن.
