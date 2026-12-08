@@ -77,6 +77,10 @@ npx wrangler@latest deploy
 
 سپس در Cloudflare Worker → Settings → Domains & Routes دامنه `install.datadate.ir` را اضافه کن. برای محافظت بیشتر، Cloudflare Access را نیز روی همین hostname محدود به ایمیل خودت فعال کن.
 
+## پیش‌نیاز مهم Supabase
+
+این نصب‌کننده یک پروژه خالی Nobat را از صفر نمی‌سازد. پروژه Supabase مشتری باید از قبل به اپ Nobat متصل باشد و Migrationهای اصلی اپ (جداول کسب‌وکار، مشتریان، خدمات، ساعات کاری و مجوزها) روی آن اعمال شده باشند. نصب‌کننده فقط لایه رزرو عمومی Cloudflare، توابع SQL لازم، Edge Function، Secretها و Storage bucket رسید را اضافه و تست می‌کند. مقدار `booking_slug` باید با `settings.profile.public_slug` همان سالن در Supabase یکی باشد؛ وگرنه تست Catalog عمداً ناموفق می‌شود.
+
 ## نصب مشتری
 
 1. در GitHub Actions، Workflow با نام `Cloudflare booking form CI and release package` را اجرا کن.
