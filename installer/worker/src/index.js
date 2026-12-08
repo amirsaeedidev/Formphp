@@ -542,7 +542,15 @@ async function proxyTenantDomain(request, env, host) {
   upstreamUrl.hostname = target.hostname;
   upstreamUrl.port = "";
   const forwarded = new Request(request);
-  if (forwarded.headers.has("origin")) forwarded.headers.set("origin", target.origin);
+  if (forwarded.headers.has("origin")) {
+    let incomingOrigin;
+    try { incomingOrigin = new URL(forwarded.headers.get("origin")); }
+    catch { return new Response("Origin نامعتبر است.", { status: 403 }); }
+    if (incomingOrigin.protocol !== "https:" || incomingOrigin.host.toLowerCase() !== host.toLowerCase()) {
+      return new Response("درخواست بین‌دامنه‌ای مجاز نیست.", { status: 403 });
+    }
+    forwarded.headers.set("origin", target.origin);
+  }
   forwarded.headers.delete("host");
   const upstreamRequest = new Request(upstreamUrl.toString(), forwarded);
   const upstream = await fetch(upstreamRequest);
