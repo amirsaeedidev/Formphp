@@ -92,6 +92,7 @@ async function applyPagesConfig(customer, token) {
   return cloudflare(`/accounts/${customer.account_id}/pages/projects/${customer.pages_project}`, token, {
     method: "PATCH",
     body: JSON.stringify({
+      production_branch: "main",
       deployment_configs: {
         production: {
           env_vars: {
