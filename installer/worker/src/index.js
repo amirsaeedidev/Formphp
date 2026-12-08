@@ -424,7 +424,7 @@ async function handleApi(request, env, url) {
     return json({ ok: true, status: verified.status, accounts: (accounts || []).map(a => ({ id: a.id, name: a.name })) });
   }
   if (request.method === "GET" && path === "/api/customers") {
-    const result = await env.DB.prepare("SELECT id, name, slug, domain, account_id, account_name, pages_project, pages_url, supabase_url, booking_slug, current_version, status, last_checked_at, notes, created_at, updated_at FROM customers ORDER BY created_at DESC").all();
+    const result = await env.DB.prepare("SELECT id, name, slug, domain, account_id, account_name, pages_project, pages_url, supabase_url, booking_slug, current_version, status, last_checked_at, notes, install_steps_json, install_error, install_updated_at, created_at, updated_at FROM customers ORDER BY created_at DESC").all();
     return json({ ok: true, customers: result.results || [] });
   }
   if (request.method === "POST" && path === "/api/customers") {
@@ -452,11 +452,21 @@ async function handleApi(request, env, url) {
       .bind(id,b.name.trim(),b.slug.trim(),(b.domain||"").trim(),b.account_id,account.name,encrypted,b.supabase_url,b.publishable_key,b.booking_slug,b.turnstile_site_key,supabaseTokenEncrypted,turnstileSecretEncrypted,projectRef,"","", "", "pending",(b.notes||"").trim(),Date.now(),Date.now()).run();
     return json({ ok: true, id });
   }
-  const customerMatch = path.match(/^\/api\/customers\/([0-9a-f-]+)(?:\/(check|create-pages|configure-pages|notes))?$/i);
+  const customerMatch = path.match(/^\/api\/customers\/([0-9a-f-]+)(?:\/(check|create-pages|configure-pages|install|notes))?$/i);
   if (customerMatch) {
     const [, id, action] = customerMatch;
     const customer = await env.DB.prepare("SELECT * FROM customers WHERE id=?").bind(id).first();
     if (!customer) return fail("مشتری پیدا نشد.", 404);
+    if (request.method === "POST" && action === "install") {
+      const body = await request.json().catch(() => ({}));
+      if (typeof body.version !== "string" || !/^\\d+\\.\\d+\\.\\d+$/.test(body.version)) return fail("نسخه انتشار را انتخاب کن.");
+      try {
+        const result = await runInstall(customer, body.version, env, id);
+        return json(result);
+      } catch (error) {
+        return fail(error.message || "نصب خودکار کامل نشد.", 502);
+      }
+    }
     if (request.method === "PATCH" && action === "notes") {
       const b = await request.json();
       await env.DB.prepare("UPDATE customers SET notes=?, updated_at=? WHERE id=?").bind(String(b.notes||"").slice(0,4000),Date.now(),id).run();
