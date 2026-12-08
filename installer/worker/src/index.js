@@ -359,7 +359,7 @@ async function runInstall(customer, version, env, id) {
     const configResponse = await fetch(pagesBase + "/api/config", { headers: { accept: "application/json" } });
     const config = await configResponse.json().catch(() => ({}));
     if (!configResponse.ok || config.configured !== true) throw new Error("تنظیمات عمومی فرم آماده نیست: " + (config.error || configResponse.status));
-    const catalogResponse = await fetch(pagesBase + "/api/catalog", { headers: { accept: "application/json" } });
+    const catalogResponse = await fetch(domainBase + "/api/catalog", { headers: { accept: "application/json" } });
     const catalog = await catalogResponse.json().catch(() => ({}));
     if (!catalogResponse.ok || !catalog.business || !Array.isArray(catalog.services)) {
       throw new Error("اتصال به Catalog سوپابیس موفق نشد: " + (catalog.error || catalogResponse.status));
