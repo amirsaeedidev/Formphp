@@ -21,13 +21,13 @@
 ## پیش‌نیازها
 
 - یک حساب Cloudflare اصلی که Zone دامنه `datadate.ir` روی آن است.
-- API Token مرکزی با دسترسی‌های Zone DNS Edit و Workers Routes Edit فقط روی Zone `datadate.ir`؛ مقدار آن به‌عنوان Secret با نام `PRIMARY_ZONE_TOKEN` ثبت می‌شود.
+- API Token مرکزی با دسترسی‌های DNS Read + DNS Write و Workers Routes Read + Workers Routes Write فقط روی Zone `datadate.ir`؛ مقدار آن به‌عنوان Secret با نام `PRIMARY_ZONE_TOKEN` ثبت می‌شود.
 - Node.js 20+ و Wrangler.
 - D1 Database و R2 Bucket در حساب اصلی.
 - برای هر مشتری: Cloudflare API Token اختصاصی با دسترسی‌های حداقلی:
   - Account Settings: Read (برای بررسی حساب)
-  - Cloudflare Pages: Edit (برای ساخت و مدیریت Pages)
-  - Turnstile Sites: Write (برای ساخت خودکار Widget مشتری)
+  - Cloudflare Pages Read + Cloudflare Pages Edit (برای ساخت و مدیریت Pages)
+  - Turnstile Edit (برای ساخت خودکار Widget مشتری)
 - Supabase Project URL و booking slug همان مشتری؛ Publishable Key و Turnstile Site Key به‌صورت خودکار دریافت/ساخته می‌شوند.
 - Supabase Personal Access Token محدود به همان پروژه با مجوزهای Project Read، Secrets Read، Database Write (برای SQL Query API)، Edge Functions Write و Edge Function Secrets Write. توکن در D1 رمزنگاری می‌شود.
 
@@ -65,7 +65,7 @@ echo "کلید راه‌اندازی را برای ورود اول ذخیره ک
 npx wrangler@latest secret put PRIMARY_ZONE_TOKEN
 ```
 
-قبل از Deploy، مقدار `PRIMARY_ZONE_ID` را در `wrangler.toml` با Zone ID دامنه `datadate.ir` جایگزین کن. Token مرکزی فقط برای ساخت CNAME و Worker Route زیردامنه‌های مشتری استفاده می‌شود.
+قبل از Deploy، مقدار `PRIMARY_ZONE_ID` را در `wrangler.toml` با Zone ID دامنه `datadate.ir` جایگزین کن. Token مرکزی فقط برای خواندن/ساخت CNAME و خواندن/ساخت Worker Route زیردامنه‌های مشتری استفاده می‌شود.
 
 کلید دوم را موقتاً نگه دار؛ هنگام اولین ورود به پنل، آن را به همراه رمز اصلی وارد می‌کنی. رمز اصلی حداقل ۱۴ کاراکتر باشد. پس از راه‌اندازی اولیه می‌توانی Secret مربوط به SETUP_KEY را حذف کنی.
 
