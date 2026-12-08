@@ -29,7 +29,7 @@
       <section id="tab-releases" class="tabPanel hidden">
         <div class="sectionHead"><div><h2>مدیریت نسخه‌ها</h2><p>ثبت نسخه‌ها و توضیح تغییرات برای آماده‌سازی انتشار</p></div><button id="addRelease" class="primary">＋ ثبت نسخه جدید</button></div>
         <div id="releaseList" class="releaseList"></div>
-        <p class="notice">در این مرحله فهرست نسخه‌ها و سازگاری ثبت می‌شود. آپلود Build و انتشار مستقیم روی Pages در گام بعدی به موتور انتشار اضافه خواهد شد.</p>
+        <p class="notice">فایل ZIP هر نسخه در فضای خصوصی R2 ذخیره می‌شود. انتشار خودکار و Rollback روی Pages در مرحله بعدی تکمیل خواهد شد.</p>
       </section>
       <section id="tab-guide" class="tabPanel hidden">
         <h2>راهنمای راه‌اندازی مرکزی</h2>
@@ -43,7 +43,7 @@
           <li>اطلاعات Supabase همان مشتری را وارد کن. Publishable Key عمومی است؛ Service Role و Secret Key را هرگز وارد این پنل یا فرم نکن.</li>
           <li>اتصال Cloudflare را بررسی کن، پروژه Pages را بساز و پس از استقرار فرم، بررسی سلامت را اجرا کن.</li>
         </ol>
-        <div class="notice"><b>محدودیت فعلی:</b> ساخت پروژه Pages و ثبت/پایش مشتری در این نسخه انجام می‌شود؛ Build و Direct Upload خودکار فرم، اتصال DNS بین اکانت‌ها و API کنترل تنظیمات زنده فرم در مراحل بعدی تکمیل می‌شوند.</div>
+        <div class="notice"><b>محدودیت فعلی:</b> ثبت مشتری، رمزنگاری توکن، ساخت پروژه Pages، پایش پاسخ Catalog و آپلود ZIP نسخه در این مرحله فراهم شده است؛ انتشار مستقیم Build، اتصال DNS بین اکانت‌ها و API کنترل تنظیمات زنده فرم در مراحل بعدی تکمیل می‌شوند.</div>
       </section>
     </section>
     <dialog id="customerDialog"><form id="customerForm" method="dialog">
