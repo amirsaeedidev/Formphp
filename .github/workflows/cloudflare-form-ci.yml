@@ -83,6 +83,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install installer Worker dependencies
+        working-directory: installer/worker
+        run: npm install
+      - name: Verify BLAKE3 dependency
+        working-directory: installer/worker
+        run: node --input-type=module -e "import { createBLAKE3 } from 'hash-wasm'; const h = await createBLAKE3(); console.log(h.init().update('test').digest('hex').slice(0, 32))"
       - name: Check installer Worker syntax
         run: node --check installer/worker/src/index.js
       - name: Check installer dashboard syntax
