@@ -59,8 +59,8 @@
         <label class="wide">Supabase Access Token (PAT)<input name="supabase_access_token" type="password" required autocomplete="off"></label>
         <div class="wide"><button type="button" id="verifySupabase" class="secondary">بررسی دسترسی Supabase</button><div id="supabaseVerifyResult" class="hint"></div></div>
         <label>Publishable Key<input name="publishable_key" required></label>
-        <label>Booking Slug<input name="booking_slug" required></label><label>Turnstile Site Key<input name="turnstile_site_key" required></label>
-        <label class="wide">Turnstile Secret Key<input name="turnstile_secret_key" type="password" required autocomplete="off"></label>
+        <label>Booking Slug<input name="booking_slug" required></label>
+        <div class="wide notice">Turnstile به‌صورت خودکار در حساب Cloudflare مشتری ساخته می‌شود؛ Site Key به فرم و Secret فقط به Secrets سوپابیس منتقل می‌شود.</div>
         <label class="wide">یادداشت اولیه<textarea name="notes" rows="2" placeholder="اطلاعات تماس، وضعیت قرارداد، نکات فنی..."></textarea></label>
       </div>
       <div class="dialogActions"><button type="button" class="ghost" data-close>انصراف</button><button class="primary" type="submit">ذخیره مشتری</button></div>
