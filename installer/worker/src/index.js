@@ -517,8 +517,6 @@ async function ensureTenantDns(domain, env) {
   const payload = { type: "CNAME", name: domain, content: target, proxied: true, ttl: 1 };
   if (existing && existing.type !== "CNAME") throw new Error("برای این زیردامنه رکورد DNS از نوع " + existing.type + " وجود دارد؛ ابتدا آن را در Zone مرکزی بررسی کن.");
   if (existing && existing.content !== target) throw new Error("این زیردامنه قبلاً به مقصد دیگری اشاره می‌کند؛ برای جلوگیری از قطع سرویس آن را خودکار تغییر ندادم.");
-  if (existing) await cloudflare("/zones/" + zoneId + "/dns_records/" + existing.id, zoneToken, { method: "PUT", body: JSON.stringify(payload) });
-  else await cloudflare("/zones/" + zoneId + "/dns_records", zoneToken, { method: "POST", body: JSON.stringify(payload) });
 
   const pattern = domain + "/*";
   const routes = await cloudflare("/zones/" + zoneId + "/workers/routes", zoneToken);
@@ -535,6 +533,8 @@ async function ensureTenantDns(domain, env) {
       method: "POST", body: JSON.stringify({ pattern, script: "datadate-installer" })
     });
   }
+  if (existing) await cloudflare("/zones/" + zoneId + "/dns_records/" + existing.id, zoneToken, { method: "PUT", body: JSON.stringify(payload) });
+  else await cloudflare("/zones/" + zoneId + "/dns_records", zoneToken, { method: "POST", body: JSON.stringify(payload) });
   return true;
 }
 
