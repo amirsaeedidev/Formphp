@@ -8,3 +8,4 @@ ALTER TABLE customers ADD COLUMN install_error TEXT NOT NULL DEFAULT '';
 ALTER TABLE customers ADD COLUMN install_updated_at INTEGER;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_domain_unique ON customers(domain) WHERE domain <> '';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_project_ref_unique ON customers(project_ref) WHERE project_ref <> '';
