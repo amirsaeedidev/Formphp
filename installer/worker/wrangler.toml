@@ -14,5 +14,9 @@ database_name = "datadate-installer"
 database_id = "REPLACE_WITH_D1_DATABASE_ID"
 migrations_dir = "migrations"
 
+[[r2_buckets]]
+binding = "RELEASES"
+bucket_name = "datadate-installer-releases"
+
 # After the first successful deployment, add the custom domain:
 # install.datadate.ir
