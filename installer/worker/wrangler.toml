@@ -3,6 +3,10 @@ main = "src/index.js"
 compatibility_date = "2026-12-08"
 workers_dev = true
 
+[vars]
+PRIMARY_DOMAIN = "datadate.ir"
+PRIMARY_ZONE_ID = "REPLACE_WITH_DATADATE_ZONE_ID"
+
 [assets]
 directory = "../dashboard"
 binding = "ASSETS"
