@@ -337,25 +337,82 @@ async function runInstall(customer, version, env, id) {
       .bind(deployed.deployment_id, deployed.url || customer.pages_url, version, Date.now(), id).run();
     await save("deploy", "done", "نسخه فرم روی Pages منتشر شد");
 
+    await save("domain", "running", "اتصال زیردامنه مرکزی");
+    await ensureTenantDns(customer.domain, env);
+    await save("domain", "done", "رکورد CNAME به Worker مرکزی متصل شد");
+
     await save("test", "running", "تست اتصال زنده فرم و Supabase");
-    const base = (deployed.url || customer.pages_url || "").replace(/\/$/, "");
-    const configResponse = await fetch(base + "/api/config", { headers: { accept: "application/json" } });
+    const pagesBase = (deployed.url || customer.pages_url || "").replace(/\/$/, "");
+    const domainBase = "https://" + customer.domain;
+    const configResponse = await fetch(pagesBase + "/api/config", { headers: { accept: "application/json" } });
     const config = await configResponse.json().catch(() => ({}));
     if (!configResponse.ok || config.configured !== true) throw new Error("تنظیمات عمومی فرم آماده نیست: " + (config.error || configResponse.status));
-    const catalogResponse = await fetch(base + "/api/catalog", { headers: { accept: "application/json" } });
+    const catalogResponse = await fetch(pagesBase + "/api/catalog", { headers: { accept: "application/json" } });
     const catalog = await catalogResponse.json().catch(() => ({}));
     if (!catalogResponse.ok || !catalog.business || !Array.isArray(catalog.services)) {
       throw new Error("اتصال به Catalog سوپابیس موفق نشد: " + (catalog.error || catalogResponse.status));
     }
-    await save("test", "done", "Catalog دریافت شد؛ " + catalog.services.length + " خدمت پیدا شد");
+    const domainConfigResponse = await fetch(domainBase + "/api/config", { headers: { accept: "application/json" } });
+    const domainConfig = await domainConfigResponse.json().catch(() => ({}));
+    if (!domainConfigResponse.ok || domainConfig.configured !== true) throw new Error("دامنه اختصاصی به Worker مرکزی متصل نشد.");
+    await save("test", "done", "Catalog دریافت شد؛ " + catalog.services.length + " خدمت پیدا شد و دامنه اختصاصی پاسخ می‌دهد");
     await env.DB.prepare("UPDATE customers SET status='connected', last_checked_at=?, install_error='', updated_at=? WHERE id=?")
       .bind(Date.now(), Date.now(), id).run();
-    return { ok: true, status: "connected", version, url: base, steps };
+    return { ok: true, status: "connected", version, url: domainBase, steps };
   } catch (error) {
     await save("install", "error", error.message || "خطای نصب");
     await env.DB.prepare("UPDATE customers SET status='attention', updated_at=? WHERE id=?").bind(Date.now(), id).run();
     throw error;
   }
+}
+
+
+async function ensureTenantDns(domain, env) {
+  const zoneId = String(env.PRIMARY_ZONE_ID || "").trim();
+  const zoneToken = String(env.PRIMARY_ZONE_TOKEN || "").trim();
+  const primaryDomain = String(env.PRIMARY_DOMAIN || "datadate.ir").toLowerCase();
+  if (!zoneId || !zoneToken) throw new Error("توکن DNS مرکزی تنظیم نشده است؛ PRIMARY_ZONE_ID و PRIMARY_ZONE_TOKEN را روی Worker تنظیم کن.");
+  if (!domain.endsWith("." + primaryDomain) || domain === "install." + primaryDomain) {
+    throw new Error("زیردامنه باید زیر دامنه اصلی " + primaryDomain + " باشد.");
+  }
+  const records = await cloudflare("/zones/" + zoneId + "/dns_records?name=" + encodeURIComponent(domain) + "&per_page=100", zoneToken);
+  const existing = (records || []).find(x => x.name === domain);
+  const payload = { type: "CNAME", name: domain, content: "install." + primaryDomain, proxied: true, ttl: 1 };
+  if (existing && existing.type !== "CNAME") throw new Error("برای این زیردامنه رکورد DNS از نوع " + existing.type + " وجود دارد؛ ابتدا آن را در Zone مرکزی بررسی کن.");
+  if (existing) await cloudflare("/zones/" + zoneId + "/dns_records/" + existing.id, zoneToken, { method: "PUT", body: JSON.stringify(payload) });
+  else await cloudflare("/zones/" + zoneId + "/dns_records", zoneToken, { method: "POST", body: JSON.stringify(payload) });
+  return true;
+}
+
+async function proxyTenantDomain(request, env, host) {
+  const primaryDomain = String(env.PRIMARY_DOMAIN || "datadate.ir").toLowerCase();
+  if (!host.endsWith("." + primaryDomain) || host === "install." + primaryDomain) return null;
+  const customer = await env.DB.prepare("SELECT pages_url FROM customers WHERE lower(domain)=? AND status IN ('connected','attention','project_created','pending')").bind(host.toLowerCase()).first();
+  if (!customer?.pages_url) return new Response("دامنه در مرکز مدیریت DataDate ثبت نشده است.", { status: 404 });
+  const target = new URL(customer.pages_url);
+  const upstreamUrl = new URL(request.url);
+  upstreamUrl.protocol = "https:";
+  upstreamUrl.hostname = target.hostname;
+  upstreamUrl.port = "";
+  const headers = new Headers(request.headers);
+  if (headers.has("origin")) headers.set("origin", target.origin);
+  headers.delete("host");
+  const upstreamRequest = new Request(upstreamUrl.toString(), new Request(request, { headers, redirect: "manual" }));
+  const upstream = await fetch(upstreamRequest);
+  const responseHeaders = new Headers(upstream.headers);
+  const location = responseHeaders.get("location");
+  if (location) {
+    try {
+      const redirectUrl = new URL(location, target.origin);
+      if (redirectUrl.hostname === target.hostname) {
+        redirectUrl.hostname = host;
+        responseHeaders.set("location", redirectUrl.toString());
+      }
+    } catch {}
+  }
+  responseHeaders.set("x-content-type-options", "nosniff");
+  responseHeaders.set("referrer-policy", "strict-origin-when-cross-origin");
+  return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: responseHeaders });
 }
 
 async function loginRateLimit(request, env) {
@@ -436,6 +493,9 @@ async function handleApi(request, env, url) {
     const required = ["name", "slug", "account_id", "cloudflare_token", "supabase_url", "publishable_key", "booking_slug", "turnstile_site_key", "supabase_access_token", "turnstile_secret_key"];
     for (const field of required) if (typeof b[field] !== "string" || !b[field].trim()) return fail(`فیلد ${field} الزامی است.`);
     if (!/^[a-z0-9][a-z0-9-]{1,48}$/.test(b.slug)) return fail("شناسه مشتری فقط حروف کوچک انگلیسی، عدد و خط تیره باشد.");
+    const primaryDomain = String(env.PRIMARY_DOMAIN || "datadate.ir").toLowerCase();
+    const requestedDomain = String(b.domain || (b.slug + "." + primaryDomain)).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
+    if (!requestedDomain.endsWith("." + primaryDomain) || requestedDomain === "install." + primaryDomain || !/^[a-z0-9.-]+$/.test(requestedDomain)) return fail("زیردامنه باید یک hostname معتبر زیر " + primaryDomain + " باشد.");
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(b.supabase_url)) return fail("آدرس Supabase معتبر نیست.");
     const verified = await cloudflare("/user/tokens/verify", b.cloudflare_token);
     if (verified.status !== "active") return fail("Cloudflare API Token فعال نیست.", 422);
@@ -453,7 +513,7 @@ async function handleApi(request, env, url) {
     await env.DB.prepare(`INSERT INTO customers
       (id,name,slug,domain,account_id,account_name,cloudflare_token_enc,supabase_url,publishable_key,booking_slug,turnstile_site_key,supabase_access_token_enc,turnstile_secret_enc,project_ref,pages_project,pages_url,current_version,status,notes,created_at,updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(id,b.name.trim(),b.slug.trim(),(b.domain||"").trim(),b.account_id,account.name,encrypted,b.supabase_url,b.publishable_key,b.booking_slug,b.turnstile_site_key,supabaseTokenEncrypted,turnstileSecretEncrypted,projectRef,"","", "", "pending",(b.notes||"").trim(),Date.now(),Date.now()).run();
+      .bind(id,b.name.trim(),b.slug.trim(),requestedDomain,b.account_id,account.name,encrypted,b.supabase_url,b.publishable_key,b.booking_slug,b.turnstile_site_key,supabaseTokenEncrypted,turnstileSecretEncrypted,projectRef,"","", "", "pending",(b.notes||"").trim(),Date.now(),Date.now()).run();
     return json({ ok: true, id });
   }
   const customerMatch = path.match(/^\/api\/customers\/([0-9a-f-]+)(?:\/(check|create-pages|configure-pages|install|notes))?$/i);
@@ -569,6 +629,15 @@ async function handleApi(request, env, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const primaryDomain = String(env.PRIMARY_DOMAIN || "datadate.ir").toLowerCase();
+    if (url.hostname.toLowerCase().endsWith("." + primaryDomain) && url.hostname.toLowerCase() !== "install." + primaryDomain) {
+      try {
+        const proxied = await proxyTenantDomain(request, env, url.hostname);
+        if (proxied) return proxied;
+      } catch (error) {
+        return new Response("خطای اتصال دامنه: " + (error.message || "خطای داخلی"), { status: 502 });
+      }
+    }
     if (url.pathname.startsWith("/api/")) {
       try { return await handleApi(request, env, url); }
       catch (error) { return fail(error?.message || "خطای داخلی سرور", 500); }
