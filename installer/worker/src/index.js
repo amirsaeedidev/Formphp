@@ -26,9 +26,10 @@ async function verifyPassword(password, stored) {
   const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: encoder.encode(salt), iterations: Number(iterations), hash: "SHA-256" }, key, 256);
   const actual = btoa(String.fromCharCode(...new Uint8Array(bits)));
-  return actual.length === expected.length && crypto.subtle.timingSafeEqual
-    ? crypto.subtle.timingSafeEqual(encoder.encode(actual), encoder.encode(expected))
-    : actual === expected;
+  if (actual.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < actual.length; i++) diff |= actual.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
 }
 async function encryptSecret(value, env) {
   if (!env.ENCRYPTION_KEY) throw new Error("ENCRYPTION_KEY is not configured");
@@ -144,7 +145,7 @@ async function handleApi(request, env, url) {
     await env.DB.prepare(`INSERT INTO customers
       (id,name,slug,domain,account_id,account_name,cloudflare_token_enc,supabase_url,publishable_key,booking_slug,pages_project,pages_url,current_version,status,notes,created_at,updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(id,b.name.trim(),b.slug.trim(),(b.domain||"").trim(),b.account_id,account.name,encrypted,b.supabase_url,b.publishable_key,b.booking_slug,(b.pages_project||"").trim(),(b.pages_url||"").trim(),"","pending","",(b.notes||"").trim(),Date.now(),Date.now()).run();
+      .bind(id,b.name.trim(),b.slug.trim(),(b.domain||"").trim(),b.account_id,account.name,encrypted,b.supabase_url,b.publishable_key,b.booking_slug,"","", "", "pending",(b.notes||"").trim(),Date.now(),Date.now()).run();
     return json({ ok: true, id });
   }
   const customerMatch = path.match(/^\/api\/customers\/([0-9a-f-]+)(?:\/(check|create-pages|notes))?$/i);
