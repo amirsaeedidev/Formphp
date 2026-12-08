@@ -534,7 +534,7 @@ async function ensureTenantDns(domain, env) {
 async function proxyTenantDomain(request, env, host) {
   const primaryDomain = String(env.PRIMARY_DOMAIN || "datadate.ir").toLowerCase();
   if (!host.endsWith("." + primaryDomain) || host === "install." + primaryDomain) return null;
-  const customer = await env.DB.prepare("SELECT pages_url FROM customers WHERE lower(domain)=? AND status IN ('connected','attention','project_created','pending')").bind(host.toLowerCase()).first();
+  const customer = await env.DB.prepare("SELECT pages_url FROM customers WHERE lower(domain)=? AND status IN ('connected','installing','attention','project_created','pending')").bind(host.toLowerCase()).first();
   if (!customer?.pages_url) return new Response("دامنه در مرکز مدیریت DataDate ثبت نشده است.", { status: 404 });
   const target = new URL(customer.pages_url);
   const upstreamUrl = new URL(request.url);
