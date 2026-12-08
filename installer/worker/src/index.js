@@ -311,17 +311,25 @@ async function runInstall(customer, version, env, id) {
     const migration = packageFiles.get("supabase/migrations/20261208100000_cloudflare_public_booking_hardening.sql");
     const functionZip = packageFiles.get("supabase/functions/public-booking.zip");
     if (!migration || !functionZip) throw new Error("فایل‌های Supabase در بسته انتشار ناقص‌اند.");
-    const history = await supabaseManagement("/v1/projects/" + ref + "/database/migrations", sbToken).catch(() => null);
-    const historyItems = Array.isArray(history) ? history : Array.isArray(history?.migrations) ? history.migrations : [];
-    const alreadyApplied = historyItems.some(x => String(x.version || "") === "20261208100000" || String(x.name || "").includes("cloudflare_public_booking_hardening"));
-    if (!alreadyApplied) {
-      await supabaseManagement("/v1/projects/" + ref + "/database/migrations", sbToken, {
+    const migrationSql = new TextDecoder().decode(migration);
+    try {
+      await supabaseManagement("/v1/projects/" + ref + "/database/query", sbToken, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: "cloudflare_public_booking_hardening", query: new TextDecoder().decode(migration) })
+        body: JSON.stringify({ query: migrationSql, read_only: false })
       });
+    } catch (queryError) {
+      try {
+        await supabaseManagement("/v1/projects/" + ref + "/database/migrations", sbToken, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: "cloudflare_public_booking_hardening", query: migrationSql })
+        });
+      } catch (migrationError) {
+        throw new Error("اجرای Migration در Supabase ناموفق بود. Query API: " + queryError.message + " · Migration API: " + migrationError.message);
+      }
     }
-    await save("database", "done", alreadyApplied ? "Migration از قبل اعمال شده بود" : "Migration با موفقیت اعمال شد");
+    await save("database", "done", "Migration با موفقیت اعمال شد");
 
     await save("secret", "running", "ثبت Turnstile Secret در Supabase");
     await supabaseManagement("/v1/projects/" + ref + "/secrets", sbToken, {
