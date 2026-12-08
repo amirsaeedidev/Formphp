@@ -207,7 +207,7 @@ async function handleApi(request, env, url) {
     const changelog = String(form.get("changelog") || "");
     const compatibility = String(form.get("compatibility") || "1");
     const file = form.get("archive");
-    if (!/^\\d+\\.\\d+\\.\\d+$/.test(version)) return fail("نسخه باید به شکل 1.2.3 باشد.");
+    if (!/^\d+\.\d+\.\d+$/.test(version)) return fail("نسخه باید به شکل 1.2.3 باشد.");
     if (!title || !changelog || !file || typeof file.arrayBuffer !== "function") return fail("عنوان، توضیحات و فایل ZIP الزامی است.");
     if (file.size < 22 || file.size > 25 * 1024 * 1024) return fail("حجم ZIP باید کمتر از ۲۵ مگابایت باشد.");
     const exists = await env.DB.prepare("SELECT version FROM releases WHERE version=?").bind(version).first();
