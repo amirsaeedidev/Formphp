@@ -2,12 +2,10 @@ name = "nobat-solo-booking-form"
 compatibility_date = "2026-12-08"
 pages_build_output_dir = "./dist"
 
+# Tenant-specific values are injected by the installer at deploy time.
+# Never commit a real Supabase URL, Publishable Key, booking slug or Turnstile key here.
 [vars]
 APP_ENV = "production"
-SUPABASE_URL = "https://ccwukjmjonfvzwpndlpd.supabase.co"
-SUPABASE_PUBLISHABLE_KEY = "sb_publishable_r0rvNSmF4fHUNpgjSYCTdw_WazHCcyS"
-PUBLIC_BOOKING_SLUG = "datetime-salon"
-TURNSTILE_SITE_KEY = "REPLACE_WITH_CLOUDFLARE_TURNSTILE_SITE_KEY"
 
 [observability]
 enabled = true
