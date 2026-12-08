@@ -212,9 +212,9 @@ async function extractReleaseZip(buffer) {
     offset += 46 + nameLength + extraLength + commentLength;
     if (name.endsWith("/")) continue;
     if (!safeZipPath(name)) throw new Error("مسیر ناامن داخل ZIP شناسایی شد.");
-    if (uncompressedSize > 20 * 1024 * 1024) throw new Error("یک فایل داخل ZIP بیش از ۲۰ مگابایت است.");
+    if (uncompressedSize > 12 * 1024 * 1024) throw new Error("یک فایل داخل ZIP بیش از ۲۰ مگابایت است.");
     total += uncompressedSize;
-    if (total > 70 * 1024 * 1024) throw new Error("حجم استخراج‌شده ZIP بیش از حد مجاز است.");
+    if (total > 35 * 1024 * 1024) throw new Error("حجم استخراج‌شده ZIP بیش از حد مجاز است.");
     if (view.getUint32(localOffset, true) !== 0x04034b50) throw new Error("ساختار فایل ZIP خراب است.");
     const localNameLength = view.getUint16(localOffset + 26, true);
     const localExtraLength = view.getUint16(localOffset + 28, true);
@@ -279,8 +279,8 @@ async function deployPagesRelease(customer, token, release, env) {
   if (!uploadToken) throw new Error("Cloudflare توکن موقت آپلود Pages را برنگرداند.");
   const manifest = {};
   for (const asset of assets) manifest[asset.path] = asset.hash;
-  for (let i = 0; i < assets.length; i += 20) {
-    const batch = assets.slice(i, i + 20).map(asset => ({
+  for (let i = 0; i < assets.length; i += 2) {
+    const batch = assets.slice(i, i + 2).map(asset => ({
       key: asset.hash, value: bytesToBase64(asset.value), base64: true,
       metadata: { contentType: contentTypeFor(asset.path) }
     }));
