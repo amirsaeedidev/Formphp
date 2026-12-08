@@ -2,20 +2,21 @@
 
 این بخش، Worker مرکزی مدیریت فرم‌های رزرو است. آن را روی حساب Cloudflare اصلی خودت Deploy می‌کنی؛ سپس برای هر مشتری، API Token محدود به همان حساب Cloudflare را ثبت می‌کنی.
 
-## وضعیت این مرحله
+## وضعیت پیاده‌سازی
 
-- پنل وب مرکزی با ورود مدیر و راه‌اندازی اولیه امن
-- ذخیره اطلاعات مشتری، زیردامنه، حساب Cloudflare، آدرس Supabase، booking slug و یادداشت
-- اعتبارسنجی API Token و نمایش حساب‌های قابل دسترس
-- دریافت Supabase Access Token و بررسی دسترسی واقعی به Project Ref از طریق Supabase Management API
-- رمزنگاری AES-GCM توکن مدیریت Supabase و Turnstile Secret در D1
-- رمزنگاری AES-GCM توکن‌های Cloudflare قبل از ذخیره در D1
-- ساخت Pages project در حساب Cloudflare مشتری
-- تزریق خودکار متغیرهای عمومی Supabase و Turnstile Site Key به تنظیمات Production پروژه Pages
-- بررسی وضعیت پروژه و پاسخ زنده Catalog فرم
-- ثبت نسخه و آپلود ZIP خروجی Build در R2 خصوصی (حداکثر ۲۵ مگابایت)
+- پنل مرکزی با ورود مدیر، نشست امن و D1
+- ذخیره Cloudflare API Token، Supabase PAT و Turnstile Secret به‌صورت AES-GCM رمزنگاری‌شده در D1
+- اعتبارسنجی دسترسی Cloudflare و Supabase
+- Workflow ساخت بسته انتشار کامل از Build فرم، Pages Worker، Migration و Edge Function
+- آپلود بسته انتشار به R2 خصوصی
+- نصب خودکار Migration رزرو عمومی از Supabase Management API
+- ثبت `TURNSTILE_SECRET_KEY` در Secrets پروژه Supabase
+- Deploy تابع `public-booking` با `verify_jwt=false`
+- ساخت Pages Project، تنظیم متغیرهای عمومی و انتشار Direct Upload با Pages API
+- تست `/api/config` و دریافت Catalog واقعی از Supabase قبل از اعلام اتصال موفق
+- ثبت مرحله‌ها و خطاهای نصب برای هر مشتری
 
-**هنوز نصب خودکار کامل نیست:** اجرای Migrationهای اصلی Nobat روی Supabase، ثبت Turnstile Secret در Supabase، Deploy تابع `public-booking`، ساخت Build قابل انتشار شامل Pages Functions، انتشار ZIP روی Pages، اتصال خودکار DNS/دامنه، تست End-to-End و Rollback واقعی هنوز تکمیل نشده‌اند. تا تکمیل این موارد، وضعیت مشتری نباید «متصل و آماده استفاده» تلقی شود.
+**مواردی که هنوز نیازمند تکمیل/تست هستند:** اتصال خودکار زیردامنه‌های `datadate.ir` به Pages مشتری (به‌دلیل تفاوت حساب Cloudflare و نیاز به معماری Proxy/DNS مرکزی)، Rollback نسخه فرم، و تست End-to-End روی یک پروژه آزمایشی واقعی. بنابراین این نسخه را تا انجام تست واقعی، Production-ready فرض نکن.
 
 ## پیش‌نیازها
 
@@ -27,8 +28,8 @@
   - Cloudflare Pages: Edit (برای ساخت و مدیریت Pages)
   - در مرحله اتوماسیون DNS، Zone DNS: Edit فقط برای Zone تحت مدیریت خودت اضافه می‌شود.
 - Supabase Project URL، Publishable Key، booking slug و Turnstile Site Key عمومی همان مشتری.
-- Supabase Personal Access Token با دسترسی به همان پروژه برای Management API. این توکن در D1 رمزنگاری می‌شود؛ برای مرحله‌های بعدی باید مجوزهای لازم برای Database Migrations، Edge Functions و Function Secrets داشته باشد.
-- Turnstile Secret Key همان Widget؛ این مقدار محرمانه است و در D1 رمزنگاری می‌شود، اما هنوز به‌صورت خودکار در Supabase ثبت نمی‌شود.
+- Supabase Personal Access Token محدود به همان پروژه با مجوزهای Project Read، Database Migrations Write، Edge Functions Write و Edge Function Secrets Write. توکن در D1 رمزنگاری می‌شود.
+- Turnstile Secret Key همان Widget؛ در D1 رمزنگاری و هنگام نصب فقط در Supabase ثبت می‌شود. هرگز به Pages یا مرورگر ارسال نمی‌شود.
 
 از Global API Key استفاده نکن. توکن هر مشتری باید فقط به همان Account محدود باشد. هیچ Service Role / Secret Key سوپابیس در این پنل لازم نیست.
 
@@ -92,3 +93,20 @@ npx wrangler@latest deploy
 ## ادامه توسعه
 
 مرحله بعدی موتور Release است: دریافت ZIP، اعتبارسنجی manifest، استخراج امن، آپلود فایل‌های Build از طریق Pages Direct Upload API، تزریق تنظیمات همان مشتری، اتصال hostname و نگهداری deployment id برای Rollback. Pages API از Direct Upload پشتیبانی می‌کند؛ پروژه Direct Upload و Git-integrated قابل تبدیل به یکدیگر نیستند، پس نوع پروژه باید از ابتدا یکسان انتخاب شود.
+
+
+## بسته انتشار خودکار
+
+Workflow در `.github/workflows/cloudflare-form-ci.yml` علاوه بر typecheck، Build و Pages Functions را کامپایل می‌کند و ZIP استاندارد `form-release-bundle` را می‌سازد. اگر مخزن `nobat_pwa_solo` خصوصی باشد، Repository Secret با نام `NOBAT_REPO_TOKEN` در GitHub تعریف کن تا Workflow بتواند سورس Migration و تابع را دریافت کند.
+
+ساختار ZIP مورد انتظار:
+- `dist/index.html`
+- `dist/_worker.js`
+- `dist/functions-filepath-routing-config.json`
+- `supabase/migrations/20261208100000_cloudflare_public_booking_hardening.sql`
+- `supabase/functions/public-booking.zip`
+
+بعد از اضافه‌شدن Migration جدید D1، روی Worker مرکزی این دستور را دوباره اجرا کن:
+`npx wrangler d1 migrations apply datadate-installer --remote`
+
+نکته: نصب خودکار از Supabase Management API استفاده می‌کند. PAT باید مجوزهای لازم برای Migration، Deploy تابع و Secrets را داشته باشد؛ اگر Supabase دسترسی Migration را برای آن پروژه/حساب محدود کرده باشد، نصب متوقف و خطای واقعی را ثبت می‌کند. هیچ‌گاه در این حالت وضعیت «متصل» نمایش داده نمی‌شود.
