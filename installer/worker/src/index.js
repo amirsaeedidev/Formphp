@@ -266,6 +266,11 @@ async function deployPublicBookingFunction(projectRef, token, zipBytes) {
 
 async function runInstall(customer, version, env, id) {
   const steps = [];
+  if (customer.status === "installing" && customer.install_updated_at && Date.now() - customer.install_updated_at < 15 * 60 * 1000) {
+    throw new Error("نصب این مشتری همین حالا در حال اجراست؛ چند دقیقه صبر کن.");
+  }
+  await env.DB.prepare("UPDATE customers SET status='installing', install_error='', install_updated_at=?, updated_at=? WHERE id=?")
+    .bind(Date.now(), Date.now(), id).run();
   const save = async (name, status, message = "") => {
     const existing = steps.findIndex(x => x.name === name);
     const item = { name, status, message, at: Date.now() };
