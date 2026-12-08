@@ -133,6 +133,52 @@ async function getSupabasePublishableKey(projectRef, token) {
   return selected?.api_key || "";
 }
 
+function splitSqlStatements(sql) {
+  const statements = [];
+  let start = 0, i = 0, single = false, double = false, lineComment = false, blockDepth = 0, dollarTag = "";
+  while (i < sql.length) {
+    const ch = sql[i], next = sql[i + 1];
+    if (lineComment) { if (ch === "\n") lineComment = false; i++; continue; }
+    if (blockDepth > 0) {
+      if (ch === "/" && next === "*") { blockDepth++; i += 2; continue; }
+      if (ch === "*" && next === "/") { blockDepth--; i += 2; continue; }
+      i++; continue;
+    }
+    if (dollarTag) {
+      if (sql.startsWith(dollarTag, i)) { i += dollarTag.length; dollarTag = ""; continue; }
+      i++; continue;
+    }
+    if (single) {
+      if (ch === "'" && next === "'") { i += 2; continue; }
+      if (ch === "'") single = false;
+      i++; continue;
+    }
+    if (double) {
+      if (ch === '"' && next === '"') { i += 2; continue; }
+      if (ch === '"') double = false;
+      i++; continue;
+    }
+    if (ch === "-" && next === "-") { lineComment = true; i += 2; continue; }
+    if (ch === "/" && next === "*") { blockDepth = 1; i += 2; continue; }
+    if (ch === "'") { single = true; i++; continue; }
+    if (ch === '"') { double = true; i++; continue; }
+    if (ch === "$") {
+      const match = sql.slice(i).match(/^\$[A-Za-z_][A-Za-z0-9_]*\$|^\$\$/);
+      if (match) { dollarTag = match[0]; i += dollarTag.length; continue; }
+    }
+    if (ch === ";") {
+      const statement = sql.slice(start, i).trim();
+      if (statement) statements.push(statement);
+      start = i + 1;
+    }
+    i++;
+  }
+  if (single || double || blockDepth || dollarTag) throw new Error("فایل SQL ناقص یا دارای نقل‌قول بسته‌نشده است.");
+  const tail = sql.slice(start).trim();
+  if (tail) statements.push(tail);
+  return statements;
+}
+
 function safeZipPath(path) {
   const normalized = String(path || "").replace(/\\/g, "/");
   if (!normalized || normalized.startsWith("/") || normalized.includes("\0")) return false;
@@ -324,12 +370,18 @@ async function runInstall(customer, version, env, id) {
     const functionZip = packageFiles.get("supabase/functions/public-booking.zip");
     if (!migration || !functionZip) throw new Error("فایل‌های Supabase در بسته انتشار ناقص‌اند.");
     const migrationSql = new TextDecoder().decode(migration);
+    const statements = splitSqlStatements(migrationSql);
     try {
-      await supabaseManagement("/v1/projects/" + ref + "/database/query", sbToken, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ query: migrationSql, read_only: false })
-      });
+      for (let index = 0; index < statements.length; index++) {
+        await supabaseManagement("/v1/projects/" + ref + "/database/query", sbToken, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ query: statements[index], read_only: false })
+        });
+        if ((index + 1) % 5 === 0 || index === statements.length - 1) {
+          await save("database", "running", "اجرای Migration: " + (index + 1) + " از " + statements.length);
+        }
+      }
     } catch (queryError) {
       try {
         await supabaseManagement("/v1/projects/" + ref + "/database/migrations", sbToken, {
