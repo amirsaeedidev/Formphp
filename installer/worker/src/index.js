@@ -195,8 +195,35 @@ async function handleApi(request, env, url) {
     }
   }
   if (request.method === "GET" && path === "/api/releases") {
-    const result = await env.DB.prepare("SELECT version, title, changelog, compatibility, created_at FROM releases ORDER BY created_at DESC").all();
+    const result = await env.DB.prepare("SELECT version, title, changelog, compatibility, archive_name, archive_size, created_at FROM releases ORDER BY created_at DESC").all();
     return json({ ok: true, releases: result.results || [] });
+  }
+  if (request.method === "POST" && path === "/api/releases/upload") {
+    if (!env.RELEASES) return fail("مخزن R2 برای فایل نسخه تنظیم نشده است.", 503);
+    const form = await request.formData();
+    const version = String(form.get("version") || "");
+    const title = String(form.get("title") || "");
+    const changelog = String(form.get("changelog") || "");
+    const compatibility = String(form.get("compatibility") || "1");
+    const file = form.get("archive");
+    if (!/^\\d+\\.\\d+\\.\\d+$/.test(version)) return fail("نسخه باید به شکل 1.2.3 باشد.");
+    if (!title || !changelog || !file || typeof file.arrayBuffer !== "function") return fail("عنوان، توضیحات و فایل ZIP الزامی است.");
+    if (file.size < 22 || file.size > 25 * 1024 * 1024) return fail("حجم ZIP باید کمتر از ۲۵ مگابایت باشد.");
+    const exists = await env.DB.prepare("SELECT version FROM releases WHERE version=?").bind(version).first();
+    if (exists) return fail("این شماره نسخه قبلاً ثبت شده است.", 409);
+    const bytes = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) return fail("فایل انتخاب‌شده ZIP معتبر نیست.");
+    const safeName = String(file.name || "release.zip").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0,100);
+    const key = `releases/${version}/${crypto.randomUUID()}-${safeName}`;
+    await env.RELEASES.put(key, file.stream(), { httpMetadata: { contentType: "application/zip" }, customMetadata: { version, title } });
+    try {
+      await env.DB.prepare("INSERT INTO releases (version,title,changelog,compatibility,archive_key,archive_name,archive_size,created_at) VALUES (?,?,?,?,?,?,?,?)")
+        .bind(version,title,changelog,compatibility,key,safeName,file.size,Date.now()).run();
+    } catch (error) {
+      await env.RELEASES.delete(key);
+      return fail("ثبت نسخه انجام نشد؛ شماره نسخه تکراری است.", 409);
+    }
+    return json({ ok: true, version, archive_name: safeName, archive_size: file.size });
   }
   if (request.method === "POST" && path === "/api/releases") {
     const b = await request.json();
