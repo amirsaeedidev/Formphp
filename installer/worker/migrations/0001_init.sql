@@ -42,5 +42,8 @@ CREATE TABLE IF NOT EXISTS releases (
   title TEXT NOT NULL,
   changelog TEXT NOT NULL,
   compatibility TEXT NOT NULL DEFAULT '1',
+  archive_key TEXT NOT NULL DEFAULT '',
+  archive_name TEXT NOT NULL DEFAULT '',
+  archive_size INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
