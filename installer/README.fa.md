@@ -7,13 +7,15 @@
 - پنل وب مرکزی با ورود مدیر و راه‌اندازی اولیه امن
 - ذخیره اطلاعات مشتری، زیردامنه، حساب Cloudflare، آدرس Supabase، booking slug و یادداشت
 - اعتبارسنجی API Token و نمایش حساب‌های قابل دسترس
+- دریافت Supabase Access Token و بررسی دسترسی واقعی به Project Ref از طریق Supabase Management API
+- رمزنگاری AES-GCM توکن مدیریت Supabase و Turnstile Secret در D1
 - رمزنگاری AES-GCM توکن‌های Cloudflare قبل از ذخیره در D1
 - ساخت Pages project در حساب Cloudflare مشتری
 - تزریق خودکار متغیرهای عمومی Supabase و Turnstile Site Key به تنظیمات Production پروژه Pages
 - بررسی وضعیت پروژه و پاسخ زنده Catalog فرم
 - ثبت نسخه و آپلود ZIP خروجی Build در R2 خصوصی (حداکثر ۲۵ مگابایت)
 
-**هنوز انجام نمی‌شود:** استخراج ZIP و Direct Upload فایل‌های فرم به Pages، تنظیم DNS زیردامنه بین دو اکانت، Rollback واقعی، و همگام‌سازی تنظیمات زنده فرم با اپ. این‌ها مرحله‌های بعدی هستند؛ فعلاً نباید پروژه ساخته‌شده را معادل فرم نصب‌شده و متصل بدانیم.
+**هنوز نصب خودکار کامل نیست:** اجرای Migrationهای اصلی Nobat روی Supabase، ثبت Turnstile Secret در Supabase، Deploy تابع `public-booking`، ساخت Build قابل انتشار شامل Pages Functions، انتشار ZIP روی Pages، اتصال خودکار DNS/دامنه، تست End-to-End و Rollback واقعی هنوز تکمیل نشده‌اند. تا تکمیل این موارد، وضعیت مشتری نباید «متصل و آماده استفاده» تلقی شود.
 
 ## پیش‌نیازها
 
@@ -25,6 +27,8 @@
   - Cloudflare Pages: Edit (برای ساخت و مدیریت Pages)
   - در مرحله اتوماسیون DNS، Zone DNS: Edit فقط برای Zone تحت مدیریت خودت اضافه می‌شود.
 - Supabase Project URL، Publishable Key، booking slug و Turnstile Site Key عمومی همان مشتری.
+- Supabase Personal Access Token با دسترسی به همان پروژه برای Management API. این توکن در D1 رمزنگاری می‌شود؛ برای مرحله‌های بعدی باید مجوزهای لازم برای Database Migrations، Edge Functions و Function Secrets داشته باشد.
+- Turnstile Secret Key همان Widget؛ این مقدار محرمانه است و در D1 رمزنگاری می‌شود، اما هنوز به‌صورت خودکار در Supabase ثبت نمی‌شود.
 
 از Global API Key استفاده نکن. توکن هر مشتری باید فقط به همان Account محدود باشد. هیچ Service Role / Secret Key سوپابیس در این پنل لازم نیست.
 
@@ -73,9 +77,9 @@ npx wrangler@latest deploy
 2. API Token همان مشتری را وارد و «بررسی توکن» را اجرا کن.
 3. Account ID همان مشتری را انتخاب/وارد کن.
 4. Supabase URL، Publishable Key، booking slug و Turnstile Site Key عمومی را وارد کن.
-5. مشتری ذخیره می‌شود؛ توکن Cloudflare در مرورگر نمایش داده نمی‌شود و سمت Worker با AES-GCM رمزنگاری می‌شود.
-6. از کارت مشتری «ساخت Pages Project» را بزن. پنل متغیرهای Production لازم برای Pages Functions را خودش تنظیم می‌کند؛ Secret مربوط به Turnstile همچنان فقط در Supabase Function Secrets می‌ماند.
-7. پس از آنکه Build فرم روی Pages مستقر شد، «بررسی اتصال» را اجرا کن. وضعیت متصل فقط زمانی ثبت می‌شود که Pages در دسترس باشد و endpoint کاتالوگ فرم پاسخ موفق بدهد.
+6. مشتری ذخیره می‌شود؛ Cloudflare Token، Supabase PAT و Turnstile Secret در Worker با AES-GCM رمزنگاری و در D1 ذخیره می‌شوند.
+7. در این نسخه، ساخت Pages Project و تزریق متغیرهای عمومی انجام می‌شود؛ این کار به‌تنهایی به معنی نصب فرم یا راه‌اندازی Supabase نیست.
+8. تا وقتی Migrationها، Edge Function، فایل‌های فرم و دامنه به‌صورت خودکار نصب نشده‌اند، از این نسخه برای مشتری واقعی استفاده نکن.
 
 ## نکته‌های امنیتی
 
