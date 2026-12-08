@@ -10,6 +10,10 @@ function randomToken(bytes = 32) {
   const value = crypto.getRandomValues(new Uint8Array(bytes));
   return btoa(String.fromCharCode(...value)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
+async function sha256Bytes(value) {
+  const digest = await crypto.subtle.digest("SHA-256", value);
+  return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
 async function sha256(value) {
   const digest = await crypto.subtle.digest("SHA-256", encoder.encode(value));
   return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, "0")).join("");
@@ -212,7 +216,7 @@ async function deployPagesRelease(customer, token, release, env) {
     if (!path.startsWith("dist/")) continue;
     const relative = path.slice(5);
     if (!relative || relative === "_worker.js" || relative === "functions-filepath-routing-config.json" || relative.endsWith(".map")) continue;
-    const hash = await sha256(value);
+    const hash = await sha256Bytes(value);
     assets.push({ path: relative, hash, value });
   }
   if (!assets.some(x => x.path === "index.html")) throw new Error("فایل index.html در Build وجود ندارد.");
