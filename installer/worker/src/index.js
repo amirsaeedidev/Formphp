@@ -125,6 +125,14 @@ async function supabaseManagement(path, token, options = {}) {
   return body;
 }
 
+async function getSupabasePublishableKey(projectRef, token) {
+  const keys = await supabaseManagement("/v1/projects/" + projectRef + "/api-keys?reveal=true", token).catch(() => []);
+  const list = Array.isArray(keys) ? keys : [];
+  const selected = list.find(x => String(x.api_key || "").startsWith("sb_publishable_") || x.type === "publishable") ||
+    list.find(x => /anon|publishable/i.test(String(x.name || "")) && String(x.api_key || "").startsWith("eyJ"));
+  return selected?.api_key || "";
+}
+
 function safeZipPath(path) {
   const normalized = String(path || "").replace(/\\/g, "/");
   if (!normalized || normalized.startsWith("/") || normalized.includes("\0")) return false;
@@ -529,11 +537,8 @@ async function handleApi(request, env, url) {
     const projectRef = parsed.hostname.match(/^([a-z0-9]{20})\.supabase\.co$/)?.[1];
     if (!projectRef || typeof body.supabase_access_token !== "string" || !body.supabase_access_token.trim()) return fail("آدرس پروژه و Supabase Access Token الزامی است.");
     const project = await verifySupabaseProject(projectRef, body.supabase_access_token.trim());
-    const apiKeys = await supabaseManagement("/v1/projects/" + projectRef + "/api-keys?reveal=true", body.supabase_access_token.trim()).catch(() => []);
-    const keyList = Array.isArray(apiKeys) ? apiKeys : [];
-    const publishable = keyList.find(x => String(x.api_key || "").startsWith("sb_publishable_") || x.type === "publishable") ||
-      keyList.find(x => /anon|publishable/i.test(String(x.name || "")) && String(x.api_key || "").startsWith("eyJ"));
-    return json({ ok: true, project_ref: projectRef, project, publishable_key: publishable?.api_key || "" });
+    const publishableKey = await getSupabasePublishableKey(projectRef, body.supabase_access_token.trim());
+    return json({ ok: true, project_ref: projectRef, project, publishable_key: publishableKey });
   }
   if (request.method === "POST" && path === "/api/cloudflare/verify") {
     const body = await request.json();
@@ -549,7 +554,7 @@ async function handleApi(request, env, url) {
   }
   if (request.method === "POST" && path === "/api/customers") {
     const b = await request.json();
-    const required = ["name", "slug", "account_id", "cloudflare_token", "supabase_url", "publishable_key", "booking_slug", "supabase_access_token"];
+    const required = ["name", "slug", "account_id", "cloudflare_token", "supabase_url", "booking_slug", "supabase_access_token"];
     for (const field of required) if (typeof b[field] !== "string" || !b[field].trim()) return fail(`فیلد ${field} الزامی است.`);
     if (!/^[a-z0-9][a-z0-9-]{1,48}$/.test(b.slug)) return fail("شناسه مشتری فقط حروف کوچک انگلیسی، عدد و خط تیره باشد.");
     const primaryDomain = String(env.PRIMARY_DOMAIN || "datadate.ir").toLowerCase();
@@ -565,6 +570,8 @@ async function handleApi(request, env, url) {
     const projectRef = parsedSupabase.hostname.match(/^([a-z0-9]{20})\.supabase\.co$/)?.[1];
     if (!projectRef) return fail('آدرس Supabase معتبر نیست.');
     await verifySupabaseProject(projectRef, b.supabase_access_token.trim());
+    const publishableKey = String(b.publishable_key || "").trim() || await getSupabasePublishableKey(projectRef, b.supabase_access_token.trim());
+    if (!publishableKey) return fail("Publishable Key از Supabase دریافت نشد؛ مجوز Secrets Read را به PAT بده یا کلید عمومی را دستی وارد کن.");
     const encrypted = await encryptSecret(b.cloudflare_token, env);
     const supabaseTokenEncrypted = await encryptSecret(b.supabase_access_token.trim(), env);
     const turnstileSecretEncrypted = b.turnstile_secret_key?.trim() ? await encryptSecret(b.turnstile_secret_key.trim(), env) : "";
@@ -572,7 +579,7 @@ async function handleApi(request, env, url) {
     await env.DB.prepare(`INSERT INTO customers
       (id,name,slug,domain,account_id,account_name,cloudflare_token_enc,supabase_url,publishable_key,booking_slug,turnstile_site_key,supabase_access_token_enc,turnstile_secret_enc,project_ref,pages_project,pages_url,current_version,status,notes,created_at,updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(id,b.name.trim(),b.slug.trim(),requestedDomain,b.account_id,account.name,encrypted,b.supabase_url,b.publishable_key,b.booking_slug,b.turnstile_site_key,supabaseTokenEncrypted,turnstileSecretEncrypted,projectRef,"","", "", "pending",(b.notes||"").trim(),Date.now(),Date.now()).run();
+      .bind(id,b.name.trim(),b.slug.trim(),requestedDomain,b.account_id,account.name,encrypted,b.supabase_url,publishableKey,b.booking_slug,String(b.turnstile_site_key || ""),supabaseTokenEncrypted,turnstileSecretEncrypted,projectRef,"","", "", "pending",(b.notes||"").trim(),Date.now(),Date.now()).run();
     return json({ ok: true, id });
   }
   const customerMatch = path.match(/^\/api\/customers\/([0-9a-f-]+)(?:\/(check|create-pages|configure-pages|install|notes))?$/i);
