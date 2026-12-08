@@ -412,10 +412,10 @@ async function proxyTenantDomain(request, env, host) {
   upstreamUrl.protocol = "https:";
   upstreamUrl.hostname = target.hostname;
   upstreamUrl.port = "";
-  const headers = new Headers(request.headers);
-  if (headers.has("origin")) headers.set("origin", target.origin);
-  headers.delete("host");
-  const upstreamRequest = new Request(upstreamUrl.toString(), new Request(request, { headers, redirect: "manual" }));
+  const forwarded = new Request(request);
+  if (forwarded.headers.has("origin")) forwarded.headers.set("origin", target.origin);
+  forwarded.headers.delete("host");
+  const upstreamRequest = new Request(upstreamUrl.toString(), forwarded);
   const upstream = await fetch(upstreamRequest);
   const responseHeaders = new Headers(upstream.headers);
   const location = responseHeaders.get("location");
