@@ -368,10 +368,17 @@ async function runInstall(customer, version, env, id) {
 
     await save("pages", "running", "ساخت یا بررسی Pages project");
     if (!customer.pages_project) {
-      const created = await cloudflare("/accounts/" + customer.account_id + "/pages/projects", cfToken, {
-        method: "POST", body: JSON.stringify({ name: customer.slug, production_branch: "main" })
-      });
-      const pagesUrl = created.subdomain ? "https://" + created.subdomain : "https://" + customer.slug + ".pages.dev";
+      const projects = await cloudflare("/accounts/" + customer.account_id + "/pages/projects?per_page=50", cfToken);
+      let project = (projects || []).find(x => x.name === customer.slug);
+      if (project?.source?.type && project.source.type !== "direct_upload") {
+        throw new Error("Pages project موجود به GitHub/GitLab متصل است و قابل تبدیل به Direct Upload نیست؛ نام پروژه جدیدی انتخاب کن.");
+      }
+      if (!project) {
+        project = await cloudflare("/accounts/" + customer.account_id + "/pages/projects", cfToken, {
+          method: "POST", body: JSON.stringify({ name: customer.slug, production_branch: "main" })
+        });
+      }
+      const pagesUrl = project.subdomain ? "https://" + project.subdomain : "https://" + customer.slug + ".pages.dev";
       await env.DB.prepare("UPDATE customers SET pages_project=?, pages_url=?, updated_at=? WHERE id=?")
         .bind(customer.slug, pagesUrl, Date.now(), id).run();
       customer.pages_project = customer.slug;
