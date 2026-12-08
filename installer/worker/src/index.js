@@ -105,6 +105,255 @@ async function applyPagesConfig(customer, token) {
     })
   });
 }
+
+async function supabaseManagement(path, token, options = {}) {
+  const response = await fetch("https://api.supabase.com" + path, {
+    ...options,
+    headers: { authorization: "Bearer " + token, ...(options.headers || {}) }
+  });
+  const raw = await response.text();
+  let body = {};
+  try { body = raw ? JSON.parse(raw) : {}; } catch { body = { message: raw.slice(0, 300) }; }
+  if (!response.ok) {
+    const message = body.message || body.error || body.msg || ("Supabase Management API (" + response.status + ")");
+    throw new Error(message);
+  }
+  return body;
+}
+
+function safeZipPath(path) {
+  const normalized = String(path || "").replace(/\\/g, "/");
+  if (!normalized || normalized.startsWith("/") || normalized.includes("\0")) return false;
+  return normalized.split("/").every(part => part && part !== "." && part !== "..");
+}
+
+async function extractReleaseZip(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  const min = Math.max(0, bytes.length - 65557);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= min; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("ساختار ZIP معتبر نیست (پایان فایل پیدا نشد).");
+  const count = view.getUint16(eocd + 10, true);
+  const centralOffset = view.getUint32(eocd + 16, true);
+  if (count > 1200) throw new Error("تعداد فایل‌های ZIP بیش از حد مجاز است.");
+  const files = new Map();
+  let offset = centralOffset, total = 0;
+  for (let i = 0; i < count; i++) {
+    if (view.getUint32(offset, true) !== 0x02014b50) throw new Error("فهرست ZIP خراب است.");
+    const method = view.getUint16(offset + 10, true);
+    const compressedSize = view.getUint32(offset + 20, true);
+    const uncompressedSize = view.getUint32(offset + 24, true);
+    const nameLength = view.getUint16(offset + 28, true);
+    const extraLength = view.getUint16(offset + 30, true);
+    const commentLength = view.getUint16(offset + 32, true);
+    const localOffset = view.getUint32(offset + 42, true);
+    const name = new TextDecoder().decode(bytes.slice(offset + 46, offset + 46 + nameLength));
+    offset += 46 + nameLength + extraLength + commentLength;
+    if (name.endsWith("/")) continue;
+    if (!safeZipPath(name)) throw new Error("مسیر ناامن داخل ZIP شناسایی شد.");
+    if (uncompressedSize > 20 * 1024 * 1024) throw new Error("یک فایل داخل ZIP بیش از ۲۰ مگابایت است.");
+    total += uncompressedSize;
+    if (total > 70 * 1024 * 1024) throw new Error("حجم استخراج‌شده ZIP بیش از حد مجاز است.");
+    if (view.getUint32(localOffset, true) !== 0x04034b50) throw new Error("ساختار فایل ZIP خراب است.");
+    const localNameLength = view.getUint16(localOffset + 26, true);
+    const localExtraLength = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    const compressed = bytes.slice(dataStart, dataStart + compressedSize);
+    let output;
+    if (method === 0) output = compressed;
+    else if (method === 8) {
+      const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      output = new Uint8Array(await new Response(stream).arrayBuffer());
+    } else throw new Error("روش فشرده‌سازی ZIP پشتیبانی نمی‌شود.");
+    if (output.length !== uncompressedSize) throw new Error("حجم فایل استخراج‌شده با ZIP مطابقت ندارد.");
+    files.set(name, output);
+  }
+  return files;
+}
+
+function bytesToBase64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + 0x8000, bytes.length)));
+  }
+  return btoa(binary);
+}
+
+function contentTypeFor(path) {
+  const ext = path.split(".").pop().toLowerCase();
+  return ({ html:"text/html; charset=utf-8", css:"text/css; charset=utf-8", js:"text/javascript; charset=utf-8", mjs:"text/javascript; charset=utf-8", json:"application/json; charset=utf-8", svg:"image/svg+xml", png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg", webp:"image/webp", woff2:"font/woff2", woff:"font/woff", ico:"image/x-icon", txt:"text/plain; charset=utf-8", webmanifest:"application/manifest+json" })[ext] || "application/octet-stream";
+}
+
+async function cloudflarePagesRequest(path, token, options = {}) {
+  const response = await fetch("https://api.cloudflare.com/client/v4" + path, {
+    ...options,
+    headers: { authorization: "Bearer " + token, ...(options.headers || {}) }
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || body.success === false) throw new Error(body.errors?.[0]?.message || ("Cloudflare Pages API (" + response.status + ")"));
+  return body.result;
+}
+
+async function deployPagesRelease(customer, token, release, env) {
+  const object = await env.RELEASES.get(release.archive_key);
+  if (!object) throw new Error("فایل بسته انتشار در R2 پیدا نشد.");
+  const files = await extractReleaseZip(await object.arrayBuffer());
+  const workerBundle = files.get("dist/_worker.js");
+  const routesConfig = files.get("dist/functions-filepath-routing-config.json");
+  if (!files.get("supabase/migrations/20261208100000_cloudflare_public_booking_hardening.sql") ||
+      !files.get("supabase/functions/public-booking.zip") || !workerBundle || !files.has("dist/index.html")) {
+    throw new Error("بسته انتشار ناقص است؛ dist/index.html، dist/_worker.js، فایل Migration و public-booking.zip الزامی‌اند.");
+  }
+  const assets = [];
+  for (const [path, value] of files) {
+    if (!path.startsWith("dist/")) continue;
+    const relative = path.slice(5);
+    if (!relative || relative === "_worker.js" || relative === "functions-filepath-routing-config.json" || relative.endsWith(".map")) continue;
+    const hash = await sha256(value);
+    assets.push({ path: relative, hash, value });
+  }
+  if (!assets.some(x => x.path === "index.html")) throw new Error("فایل index.html در Build وجود ندارد.");
+  const uploadTokenResult = await cloudflarePagesRequest("/accounts/" + customer.account_id + "/pages/projects/" + customer.pages_project + "/upload-token", token);
+  const uploadToken = uploadTokenResult.jwt || uploadTokenResult.token;
+  if (!uploadToken) throw new Error("Cloudflare توکن موقت آپلود Pages را برنگرداند.");
+  const manifest = {};
+  for (const asset of assets) manifest[asset.path] = asset.hash;
+  for (let i = 0; i < assets.length; i += 20) {
+    const batch = assets.slice(i, i + 20).map(asset => ({
+      key: asset.hash, value: bytesToBase64(asset.value), base64: true,
+      metadata: { contentType: contentTypeFor(asset.path) }
+    }));
+    const response = await fetch("https://api.cloudflare.com/client/v4/pages/assets/upload", {
+      method: "POST",
+      headers: { authorization: "Bearer " + uploadToken, "content-type": "application/json" },
+      body: JSON.stringify(batch)
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success === false) throw new Error(result.errors?.[0]?.message || "آپلود Assetهای Pages ناموفق بود.");
+  }
+  const form = new FormData();
+  form.set("manifest", JSON.stringify(manifest));
+  form.set("branch", "main");
+  form.set("commit_dirty", "false");
+  form.set("commit_message", "DataDate release " + release.version);
+  form.set("pages_build_output_dir", "dist");
+  form.set("_worker.js", new Blob([workerBundle], { type: "application/javascript" }), "_worker.js");
+  if (routesConfig) form.set("functions-filepath-routing-config.json", new Blob([routesConfig], { type: "application/json" }), "functions-filepath-routing-config.json");
+  const response = await fetch("https://api.cloudflare.com/client/v4/accounts/" + customer.account_id + "/pages/projects/" + customer.pages_project + "/deployments", {
+    method: "POST", headers: { authorization: "Bearer " + token }, body: form
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || body.success === false) throw new Error(body.errors?.[0]?.message || ("Pages deployment (" + response.status + ")"));
+  const deploymentUrl = body.result?.url ? "https://" + body.result.url.replace(/^https?:\/\//,"") : customer.pages_url;
+  return { deployment_id: body.result?.id || "", url: deploymentUrl };
+}
+
+async function deployPublicBookingFunction(projectRef, token, zipBytes) {
+  const form = new FormData();
+  form.set("file", new Blob([zipBytes], { type: "application/zip" }), "public-booking.zip");
+  form.set("metadata", JSON.stringify({ name: "public-booking", entrypoint_path: "index.ts", verify_jwt: false }));
+  return supabaseManagement("/v1/projects/" + projectRef + "/functions/deploy?slug=public-booking", token, {
+    method: "POST", body: form
+  });
+}
+
+async function runInstall(customer, version, env, id) {
+  const steps = [];
+  const save = async (name, status, message = "") => {
+    const existing = steps.findIndex(x => x.name === name);
+    const item = { name, status, message, at: Date.now() };
+    if (existing >= 0) steps[existing] = item; else steps.push(item);
+    await env.DB.prepare("UPDATE customers SET install_steps_json=?, install_error=?, install_updated_at=?, updated_at=? WHERE id=?")
+      .bind(JSON.stringify(steps), status === "error" ? message : "", Date.now(), Date.now(), id).run();
+  };
+  const release = await env.DB.prepare("SELECT * FROM releases WHERE version=?").bind(version).first();
+  if (!release || !release.archive_key) throw new Error("نسخه انتشار معتبر یا فایل ZIP آن پیدا نشد.");
+  const cfToken = await decryptSecret(customer.cloudflare_token_enc, env);
+  const sbToken = await decryptSecret(customer.supabase_access_token_enc, env);
+  const turnstileSecret = await decryptSecret(customer.turnstile_secret_enc, env);
+  const ref = customer.project_ref;
+  if (!ref) throw new Error("شناسه پروژه Supabase ثبت نشده است.");
+  try {
+    await save("supabase", "running", "بررسی دسترسی Supabase");
+    const project = await verifySupabaseProject(ref, sbToken);
+    if (project.status !== "ACTIVE_HEALTHY") throw new Error("پروژه Supabase هنوز ACTIVE_HEALTHY نیست: " + project.status);
+    await save("supabase", "done", "پروژه " + (project.name || ref) + " آماده است");
+
+    await save("pages", "running", "ساخت یا بررسی Pages project");
+    if (!customer.pages_project) {
+      const created = await cloudflare("/accounts/" + customer.account_id + "/pages/projects", cfToken, {
+        method: "POST", body: JSON.stringify({ name: customer.slug, production_branch: "main" })
+      });
+      const pagesUrl = created.subdomain ? "https://" + created.subdomain : "https://" + customer.slug + ".pages.dev";
+      await env.DB.prepare("UPDATE customers SET pages_project=?, pages_url=?, updated_at=? WHERE id=?")
+        .bind(customer.slug, pagesUrl, Date.now(), id).run();
+      customer.pages_project = customer.slug;
+      customer.pages_url = pagesUrl;
+    }
+    await applyPagesConfig(customer, cfToken);
+    await save("pages", "done", "پروژه Pages ساخته و متغیرهای عمومی تنظیم شد");
+
+    await save("database", "running", "اعمال Migration رزرو عمومی");
+    const releaseObject = await env.RELEASES.get(release.archive_key);
+    if (!releaseObject) throw new Error("فایل انتشار در R2 پیدا نشد.");
+    const packageFiles = await extractReleaseZip(await releaseObject.arrayBuffer());
+    const migration = packageFiles.get("supabase/migrations/20261208100000_cloudflare_public_booking_hardening.sql");
+    const functionZip = packageFiles.get("supabase/functions/public-booking.zip");
+    if (!migration || !functionZip) throw new Error("فایل‌های Supabase در بسته انتشار ناقص‌اند.");
+    const history = await supabaseManagement("/v1/projects/" + ref + "/database/migrations", sbToken).catch(() => null);
+    const historyItems = Array.isArray(history) ? history : Array.isArray(history?.migrations) ? history.migrations : [];
+    const alreadyApplied = historyItems.some(x => String(x.version || "") === "20261208100000" || String(x.name || "").includes("cloudflare_public_booking_hardening"));
+    if (!alreadyApplied) {
+      await supabaseManagement("/v1/projects/" + ref + "/database/migrations", sbToken, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "cloudflare_public_booking_hardening", query: new TextDecoder().decode(migration) })
+      });
+    }
+    await save("database", "done", alreadyApplied ? "Migration از قبل اعمال شده بود" : "Migration با موفقیت اعمال شد");
+
+    await save("secret", "running", "ثبت Turnstile Secret در Supabase");
+    await supabaseManagement("/v1/projects/" + ref + "/secrets", sbToken, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify([{ name: "TURNSTILE_SECRET_KEY", value: turnstileSecret }])
+    });
+    await save("secret", "done", "Secret فقط در Supabase ذخیره شد");
+
+    await save("function", "running", "انتشار Edge Function رزرو");
+    await deployPublicBookingFunction(ref, sbToken, functionZip);
+    await save("function", "done", "تابع public-booking منتشر شد");
+
+    await save("deploy", "running", "انتشار فرم روی Cloudflare Pages");
+    const deployed = await deployPagesRelease(customer, cfToken, release, env);
+    await env.DB.prepare("UPDATE customers SET pages_deployment_id=?, pages_url=?, current_version=?, updated_at=? WHERE id=?")
+      .bind(deployed.deployment_id, deployed.url || customer.pages_url, version, Date.now(), id).run();
+    await save("deploy", "done", "نسخه فرم روی Pages منتشر شد");
+
+    await save("test", "running", "تست اتصال زنده فرم و Supabase");
+    const base = (deployed.url || customer.pages_url || "").replace(/\/$/, "");
+    const configResponse = await fetch(base + "/api/config", { headers: { accept: "application/json" } });
+    const config = await configResponse.json().catch(() => ({}));
+    if (!configResponse.ok || config.configured !== true) throw new Error("تنظیمات عمومی فرم آماده نیست: " + (config.error || configResponse.status));
+    const catalogResponse = await fetch(base + "/api/catalog", { headers: { accept: "application/json" } });
+    const catalog = await catalogResponse.json().catch(() => ({}));
+    if (!catalogResponse.ok || !catalog.business || !Array.isArray(catalog.services)) {
+      throw new Error("اتصال به Catalog سوپابیس موفق نشد: " + (catalog.error || catalogResponse.status));
+    }
+    await save("test", "done", "Catalog دریافت شد؛ " + catalog.services.length + " خدمت پیدا شد");
+    await env.DB.prepare("UPDATE customers SET status='connected', last_checked_at=?, install_error='', updated_at=? WHERE id=?")
+      .bind(Date.now(), Date.now(), id).run();
+    return { ok: true, status: "connected", version, url: base, steps };
+  } catch (error) {
+    await save("install", "error", error.message || "خطای نصب");
+    await env.DB.prepare("UPDATE customers SET status='attention', updated_at=? WHERE id=?").bind(Date.now(), id).run();
+    throw error;
+  }
+}
+
 async function loginRateLimit(request, env) {
   const ipHash = await sha256(request.headers.get("CF-Connecting-IP") || "unknown-client");
   const now = Date.now();
