@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS customers (
   supabase_url TEXT NOT NULL,
   publishable_key TEXT NOT NULL,
   booking_slug TEXT NOT NULL,
+  turnstile_site_key TEXT NOT NULL DEFAULT '',
   pages_project TEXT NOT NULL DEFAULT '',
   pages_url TEXT NOT NULL DEFAULT '',
   current_version TEXT NOT NULL DEFAULT '',
