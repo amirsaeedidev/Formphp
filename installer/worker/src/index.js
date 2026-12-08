@@ -1,3 +1,4 @@
+import { createBLAKE3 } from "hash-wasm";
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const COOKIE = "__Host-datadate_admin";
 const encoder = new TextEncoder();
@@ -9,10 +10,6 @@ function fail(message, status = 400) { return json({ ok: false, error: message }
 function randomToken(bytes = 32) {
   const value = crypto.getRandomValues(new Uint8Array(bytes));
   return btoa(String.fromCharCode(...value)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-async function sha256Bytes(value) {
-  const digest = await crypto.subtle.digest("SHA-256", value);
-  return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, "0")).join("");
 }
 async function sha256(value) {
   const digest = await crypto.subtle.digest("SHA-256", encoder.encode(value));
@@ -266,11 +263,15 @@ async function deployPagesRelease(customer, token, release, env) {
     throw new Error("بسته انتشار ناقص است؛ dist/index.html، dist/_worker.js، فایل Migration و public-booking.zip الزامی‌اند.");
   }
   const assets = [];
+  const assetHasher = await createBLAKE3();
   for (const [path, value] of files) {
     if (!path.startsWith("dist/")) continue;
     const relative = path.slice(5);
     if (!relative || relative === "_worker.js" || relative === "functions-filepath-routing-config.json" || relative.endsWith(".map")) continue;
-    const hash = await sha256Bytes(value);
+    const fileName = relative.split("/").pop() || "";
+    const dot = fileName.lastIndexOf(".");
+    const extension = dot > 0 ? fileName.slice(dot + 1) : "";
+    const hash = assetHasher.init().update(bytesToBase64(value)).update(extension).digest("hex").slice(0, 32);
     assets.push({ path: relative, hash, value });
   }
   if (!assets.some(x => x.path === "index.html")) throw new Error("فایل index.html در Build وجود ندارد.");
