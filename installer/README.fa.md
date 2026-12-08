@@ -59,7 +59,9 @@ npx wrangler@latest d1 migrations apply datadate-installer --remote
 
 ```bash
 openssl rand -base64 32 | npx wrangler@latest secret put ENCRYPTION_KEY
-openssl rand -hex 32 | npx wrangler@latest secret put SETUP_KEY
+SETUP_KEY=$(openssl rand -hex 32)
+printf "%s" "$SETUP_KEY" | npx wrangler@latest secret put SETUP_KEY
+echo "کلید راه‌اندازی را برای ورود اول ذخیره کن: $SETUP_KEY"
 npx wrangler@latest secret put PRIMARY_ZONE_TOKEN
 ```
 
