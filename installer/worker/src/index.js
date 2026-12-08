@@ -280,8 +280,18 @@ async function deployPagesRelease(customer, token, release, env) {
   if (!uploadToken) throw new Error("Cloudflare توکن موقت آپلود Pages را برنگرداند.");
   const manifest = {};
   for (const asset of assets) manifest[asset.path] = asset.hash;
-  for (let i = 0; i < assets.length; i += 2) {
-    const batch = assets.slice(i, i + 2).map(asset => ({
+  const missingResponse = await fetch("https://api.cloudflare.com/client/v4/pages/assets/check-missing", {
+    method: "POST",
+    headers: { authorization: "Bearer " + uploadToken, "content-type": "application/json" },
+    body: JSON.stringify({ hashes: assets.map(x => x.hash) })
+  });
+  const missingBody = await missingResponse.json().catch(() => ({}));
+  if (!missingResponse.ok || missingBody.success === false) throw new Error(missingBody.errors?.[0]?.message || "بررسی Assetهای موجود در Pages ناموفق بود.");
+  const missingHashes = Array.isArray(missingBody.result) ? missingBody.result : assets.map(x => x.hash);
+  const missingSet = new Set(missingHashes);
+  const toUpload = assets.filter(x => missingSet.has(x.hash));
+  for (let i = 0; i < toUpload.length; i += 2) {
+    const batch = toUpload.slice(i, i + 2).map(asset => ({
       key: asset.hash, value: bytesToBase64(asset.value), base64: true,
       metadata: { contentType: contentTypeFor(asset.path) }
     }));
@@ -293,6 +303,13 @@ async function deployPagesRelease(customer, token, release, env) {
     const result = await response.json().catch(() => ({}));
     if (!response.ok || result.success === false) throw new Error(result.errors?.[0]?.message || "آپلود Assetهای Pages ناموفق بود.");
   }
+  const upsertResponse = await fetch("https://api.cloudflare.com/client/v4/pages/assets/upsert-hashes", {
+    method: "POST",
+    headers: { authorization: "Bearer " + uploadToken, "content-type": "application/json" },
+    body: JSON.stringify({ hashes: assets.map(x => x.hash) })
+  });
+  const upsertBody = await upsertResponse.json().catch(() => ({}));
+  if (!upsertResponse.ok || upsertBody.success === false) throw new Error(upsertBody.errors?.[0]?.message || "ثبت Hashهای Asset در Pages ناموفق بود.");
   const form = new FormData();
   form.set("manifest", JSON.stringify(manifest));
   form.set("branch", "main");
