@@ -638,13 +638,21 @@ async function handleApi(request, env, url) {
       if (pagesUrl && customer.pages_project) {
         try {
           const r = await fetch(pagesUrl.replace(/\/$/,"") + "/api/catalog", { headers: { accept: "application/json" } });
-          formStatus = r.ok ? "reachable" : `http_${r.status}`;
+          formStatus = r.ok ? "reachable" : "http_" + r.status;
         } catch { formStatus = "unreachable"; }
       }
-      const status = cfStatus === "connected" && formStatus === "reachable" ? "connected" : cfStatus === "error" ? "error" : "attention";
+      let domainStatus = "not_configured";
+      if (customer.domain) {
+        try {
+          const r = await fetch("https://" + customer.domain + "/api/config", { headers: { accept: "application/json" } });
+          const body = await r.json().catch(() => ({}));
+          domainStatus = r.ok && body.configured === true ? "reachable" : "unreachable";
+        } catch { domainStatus = "unreachable"; }
+      }
+      const status = cfStatus === "connected" && formStatus === "reachable" && domainStatus === "reachable" ? "connected" : cfStatus === "error" ? "error" : "attention";
       await env.DB.prepare("UPDATE customers SET status=?, pages_url=?, last_checked_at=?, updated_at=? WHERE id=?")
         .bind(status,pagesUrl,Date.now(),Date.now(),id).run();
-      return json({ ok: true, status, cloudflare: cfStatus, form: formStatus, latest_deployment: latest, error: cfError });
+      return json({ ok: true, status, cloudflare: cfStatus, form: formStatus, domain: domainStatus, latest_deployment: latest, error: cfError });
     }
   }
   if (request.method === "GET" && path === "/api/releases") {
