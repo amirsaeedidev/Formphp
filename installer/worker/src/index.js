@@ -163,7 +163,8 @@ async function handleApi(request, env, url) {
     const encrypted = await encryptSecret(b.cloudflare_token, env);
     const id = crypto.randomUUID();
     await env.DB.prepare(`INSERT INTO customers
-      undefined`)
+      (id,name,slug,domain,account_id,account_name,cloudflare_token_enc,supabase_url,publishable_key,booking_slug,turnstile_site_key,pages_project,pages_url,current_version,status,notes,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(id,b.name.trim(),b.slug.trim(),(b.domain||"").trim(),b.account_id,account.name,encrypted,b.supabase_url,b.publishable_key,b.booking_slug,b.turnstile_site_key,"","", "", "pending",(b.notes||"").trim(),Date.now(),Date.now()).run();
     return json({ ok: true, id });
   }
