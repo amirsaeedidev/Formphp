@@ -79,6 +79,13 @@ async function cloudflare(path, token, options = {}) {
   if (!response.ok || body.success === false) throw new Error(body.errors?.[0]?.message || `Cloudflare API error (${response.status})`);
   return body.result;
 }
+async function verifySupabaseProject(projectRef, accessToken) {
+  if (!/^[a-z0-9]{20}$/.test(projectRef)) throw new Error('Project Ref سوپابیس معتبر نیست.');
+  const response = await fetch('https://api.supabase.com/v1/projects/' + projectRef, { headers: { authorization: 'Bearer ' + accessToken } });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.message || 'Supabase Access Token یا دسترسی پروژه معتبر نیست.');
+  return { id: body.id, name: body.name, status: body.status, region: body.region };
+}
 async function applyPagesConfig(customer, token) {
   const plain = value => ({ type: "plain_text", value: String(value || "") });
   return cloudflare(`/accounts/${customer.account_id}/pages/projects/${customer.pages_project}`, token, {
@@ -151,6 +158,14 @@ async function handleApi(request, env, url) {
   const auth = await requireAdmin(request, env);
   if (auth.response) return auth.response;
   if (request.method === "GET" && path === "/api/me") return json({ ok: true, csrf: auth.current.csrf_token });
+  if (request.method === "POST" && path === "/api/supabase/verify") {
+    const body = await request.json();
+    const parsed = new URL(String(body.supabase_url || ""));
+    const projectRef = parsed.hostname.match(/^([a-z0-9]{20})\.supabase\.co$/)?.[1];
+    if (!projectRef || typeof body.supabase_access_token !== "string" || !body.supabase_access_token.trim()) return fail("آدرس پروژه و Supabase Access Token الزامی است.");
+    const project = await verifySupabaseProject(projectRef, body.supabase_access_token.trim());
+    return json({ ok: true, project_ref: projectRef, project });
+  }
   if (request.method === "POST" && path === "/api/cloudflare/verify") {
     const body = await request.json();
     if (!body.token || typeof body.token !== "string") return fail("Cloudflare API Token الزامی است.");
@@ -165,7 +180,7 @@ async function handleApi(request, env, url) {
   }
   if (request.method === "POST" && path === "/api/customers") {
     const b = await request.json();
-    const required = ["name", "slug", "account_id", "cloudflare_token", "supabase_url", "publishable_key", "booking_slug", "turnstile_site_key"];
+    const required = ["name", "slug", "account_id", "cloudflare_token", "supabase_url", "publishable_key", "booking_slug", "turnstile_site_key", "supabase_access_token", "turnstile_secret_key"];
     for (const field of required) if (typeof b[field] !== "string" || !b[field].trim()) return fail(`فیلد ${field} الزامی است.`);
     if (!/^[a-z0-9][a-z0-9-]{1,48}$/.test(b.slug)) return fail("شناسه مشتری فقط حروف کوچک انگلیسی، عدد و خط تیره باشد.");
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(b.supabase_url)) return fail("آدرس Supabase معتبر نیست.");
@@ -174,12 +189,18 @@ async function handleApi(request, env, url) {
     const accounts = await cloudflare("/accounts?per_page=100", b.cloudflare_token);
     const account = (accounts || []).find(a => a.id === b.account_id);
     if (!account) return fail("این Token به Account ID انتخاب‌شده دسترسی ندارد.", 403);
+    const parsedSupabase = new URL(b.supabase_url);
+    const projectRef = parsedSupabase.hostname.match(/^([a-z0-9]{20})\.supabase\.co$/)?.[1];
+    if (!projectRef) return fail('آدرس Supabase معتبر نیست.');
+    await verifySupabaseProject(projectRef, b.supabase_access_token.trim());
     const encrypted = await encryptSecret(b.cloudflare_token, env);
+    const supabaseTokenEncrypted = await encryptSecret(b.supabase_access_token.trim(), env);
+    const turnstileSecretEncrypted = await encryptSecret(b.turnstile_secret_key.trim(), env);
     const id = crypto.randomUUID();
     await env.DB.prepare(`INSERT INTO customers
-      (id,name,slug,domain,account_id,account_name,cloudflare_token_enc,supabase_url,publishable_key,booking_slug,turnstile_site_key,pages_project,pages_url,current_version,status,notes,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(id,b.name.trim(),b.slug.trim(),(b.domain||"").trim(),b.account_id,account.name,encrypted,b.supabase_url,b.publishable_key,b.booking_slug,b.turnstile_site_key,"","", "", "pending",(b.notes||"").trim(),Date.now(),Date.now()).run();
+      (id,name,slug,domain,account_id,account_name,cloudflare_token_enc,supabase_url,publishable_key,booking_slug,turnstile_site_key,supabase_access_token_enc,turnstile_secret_enc,project_ref,pages_project,pages_url,current_version,status,notes,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(id,b.name.trim(),b.slug.trim(),(b.domain||"").trim(),b.account_id,account.name,encrypted,b.supabase_url,b.publishable_key,b.booking_slug,b.turnstile_site_key,supabaseTokenEncrypted,turnstileSecretEncrypted,projectRef,"","", "", "pending",(b.notes||"").trim(),Date.now(),Date.now()).run();
     return json({ ok: true, id });
   }
   const customerMatch = path.match(/^\/api\/customers\/([0-9a-f-]+)(?:\/(check|create-pages|configure-pages|notes))?$/i);
