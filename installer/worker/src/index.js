@@ -561,6 +561,7 @@ async function handleApi(request, env, url) {
     const requestedDomain = String(b.domain || (b.slug + "." + primaryDomain)).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
     if (!requestedDomain.endsWith("." + primaryDomain) || requestedDomain === "install." + primaryDomain || !/^[a-z0-9.-]+$/.test(requestedDomain)) return fail("زیردامنه باید یک hostname معتبر زیر " + primaryDomain + " باشد.");
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(b.supabase_url)) return fail("آدرس Supabase معتبر نیست.");
+    if (!/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/i.test(b.booking_slug)) return fail("Booking Slug باید ۳ تا ۶۴ کاراکتر و فقط شامل حروف، عدد و خط تیره باشد.");
     const verified = await cloudflare("/user/tokens/verify", b.cloudflare_token);
     if (verified.status !== "active") return fail("Cloudflare API Token فعال نیست.", 422);
     const accounts = await cloudflare("/accounts?per_page=50", b.cloudflare_token);
@@ -572,6 +573,7 @@ async function handleApi(request, env, url) {
     await verifySupabaseProject(projectRef, b.supabase_access_token.trim());
     const publishableKey = String(b.publishable_key || "").trim() || await getSupabasePublishableKey(projectRef, b.supabase_access_token.trim());
     if (!publishableKey) return fail("Publishable Key از Supabase دریافت نشد؛ مجوز Secrets Read را به PAT بده یا کلید عمومی را دستی وارد کن.");
+    if (!publishableKey.startsWith("sb_publishable_") && !publishableKey.startsWith("eyJ")) return fail("Publishable Key معتبر نیست.");
     const encrypted = await encryptSecret(b.cloudflare_token, env);
     const supabaseTokenEncrypted = await encryptSecret(b.supabase_access_token.trim(), env);
     const turnstileSecretEncrypted = b.turnstile_secret_key?.trim() ? await encryptSecret(b.turnstile_secret_key.trim(), env) : "";
