@@ -1,3 +1,4 @@
 # Generate a random 32-byte key and base64 encode it.
 # Example: openssl rand -base64 32
 ENCRYPTION_KEY=REPLACE_WITH_BASE64_32_BYTE_KEY
+SETUP_KEY=REPLACE_WITH_LONG_RANDOM_ONE_TIME_SETUP_KEY
