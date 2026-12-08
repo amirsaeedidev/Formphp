@@ -89,6 +89,12 @@ jobs:
       - name: Verify BLAKE3 dependency
         working-directory: installer/worker
         run: node --input-type=module -e "import { createBLAKE3 } from 'hash-wasm'; const h = await createBLAKE3(); console.log(h.init().update('test').digest('hex').slice(0, 32))"
+      - name: Bundle installer Worker for Cloudflare runtime
+        working-directory: installer/worker
+        run: |
+          sed 's/REPLACE_WITH_D1_DATABASE_ID/00000000-0000-0000-0000-000000000000/' wrangler.toml > wrangler.ci.toml
+          npx wrangler deploy --dry-run --config wrangler.ci.toml
+          rm wrangler.ci.toml
       - name: Check installer Worker syntax
         run: node --check installer/worker/src/index.js
       - name: Check installer dashboard syntax
