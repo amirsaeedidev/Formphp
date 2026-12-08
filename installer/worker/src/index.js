@@ -329,7 +329,7 @@ async function deployPagesRelease(customer, token, release, env) {
 
 async function waitForPagesDeployment(customer, token, deploymentId) {
   if (!deploymentId) throw new Error("Cloudflare شناسه Deployment را برنگرداند.");
-  for (let attempt = 0; attempt < 12; attempt++) {
+  for (let attempt = 0; attempt < 30; attempt++) {
     const deployment = await cloudflarePagesRequest(
       "/accounts/" + customer.account_id + "/pages/projects/" + customer.pages_project + "/deployments/" + deploymentId,
       token
@@ -339,7 +339,7 @@ async function waitForPagesDeployment(customer, token, deploymentId) {
     if (status === "failure" || status === "canceled") {
       throw new Error("Cloudflare Pages Deployment با وضعیت " + status + " متوقف شد.");
     }
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    await new Promise(resolve => setTimeout(resolve, 2000));
   }
   throw new Error("مهلت انتظار برای تکمیل Deploy فرم تمام شد؛ وضعیت Deployment را در Cloudflare بررسی کن.");
 }
