@@ -14,6 +14,12 @@ $("#addCustomer").onclick=()=>{$("#customerForm").reset();$("#verifyResult").tex
 $("#addRelease").onclick=()=>{$("#releaseForm").reset();$("#releaseDialog").showModal()};
 $$("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 $$(".tab").forEach(b=>b.onclick=()=>{$$(".tab").forEach(x=>x.classList.toggle("active",x===b));$$(".tabPanel").forEach(x=>x.classList.add("hidden"));$("#tab-"+b.dataset.tab).classList.remove("hidden")});
+$("#verifySupabase").onclick=async()=>{
+const form=$("#customerForm");const supabase_url=form.elements.supabase_url.value;const supabase_access_token=form.elements.supabase_access_token.value;const out=$("#supabaseVerifyResult");
+if(!supabase_url||!supabase_access_token){out.textContent="آدرس پروژه و Access Token را وارد کن.";return}
+out.textContent="در حال بررسی دسترسی پروژه...";
+try{const d=await api("/api/supabase/verify",{method:"POST",body:JSON.stringify({supabase_url,supabase_access_token})});out.textContent="اتصال معتبر است: "+(d.project.name||d.project_ref)+" · وضعیت: "+(d.project.status||"نامشخص")}catch(e){out.textContent=e.message}
+};
 $("#verifyToken").onclick=async()=>{const token=$('#customerForm [name="cloudflare_token"]').value;const out=$("#verifyResult");if(!token){out.textContent="ابتدا API Token را وارد کن.";return}out.textContent="در حال بررسی...";try{const d=await api("/api/cloudflare/verify",{method:"POST",body:JSON.stringify({token})});out.textContent="توکن فعال است. اکانت‌ها: "+d.accounts.map(a=>a.name+" ("+a.id+")").join("، ")}catch(e){out.textContent=e.message}};
 $("#customerForm").addEventListener("submit",async e=>{e.preventDefault();const b=Object.fromEntries(new FormData(e.target));try{await api("/api/customers",{method:"POST",body:JSON.stringify(b)});$("#customerDialog").close();e.target.reset();toast("مشتری ذخیره شد");await refresh()}catch(e){toast(e.message)}});
 $("#releaseForm").addEventListener("submit",async e=>{e.preventDefault();const form=new FormData(e.target);try{const headers={};if(csrf)headers["x-csrf-token"]=csrf;const r=await fetch("/api/releases/upload",{method:"POST",body:form,headers,credentials:"same-origin"});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"آپلود انجام نشد");$("#releaseDialog").close();toast("نسخه و فایل ZIP ذخیره شد");await refresh()}catch(e){toast(e.message)}});
