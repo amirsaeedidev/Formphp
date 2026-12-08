@@ -277,7 +277,7 @@ async function runInstall(customer, version, env, id) {
   if (!release || !release.archive_key) throw new Error("نسخه انتشار معتبر یا فایل ZIP آن پیدا نشد.");
   const cfToken = await decryptSecret(customer.cloudflare_token_enc, env);
   const sbToken = await decryptSecret(customer.supabase_access_token_enc, env);
-  const turnstileSecret = await decryptSecret(customer.turnstile_secret_enc, env);
+  let turnstileSecret = "";
   const ref = customer.project_ref;
   if (!ref) throw new Error("شناسه پروژه Supabase ثبت نشده است.");
   try {
@@ -285,6 +285,10 @@ async function runInstall(customer, version, env, id) {
     const project = await verifySupabaseProject(ref, sbToken);
     if (project.status !== "ACTIVE_HEALTHY") throw new Error("پروژه Supabase هنوز ACTIVE_HEALTHY نیست: " + project.status);
     await save("supabase", "done", "پروژه " + (project.name || ref) + " آماده است");
+
+    await save("turnstile", "running", "ساخت یا بررسی Turnstile Widget");
+    turnstileSecret = await ensureTurnstileWidget(customer, cfToken, env, id);
+    await save("turnstile", "done", "Site Key و Secret به‌صورت خودکار ساخته و Secret رمزنگاری شد");
 
     await save("pages", "running", "ساخت یا بررسی Pages project");
     if (!customer.pages_project) {
@@ -433,6 +437,27 @@ async function proxyTenantDomain(request, env, host) {
   return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: responseHeaders });
 }
 
+async function ensureTurnstileWidget(customer, cloudflareToken, env, id) {
+  if (customer.turnstile_site_key && customer.turnstile_secret_enc) {
+    return await decryptSecret(customer.turnstile_secret_enc, env);
+  }
+  const widget = await cloudflare("/accounts/" + customer.account_id + "/challenges/widgets", cloudflareToken, {
+    method: "POST",
+    body: JSON.stringify({
+      domains: [customer.domain],
+      mode: "managed",
+      name: "DataDate Booking - " + customer.name
+    })
+  });
+  if (!widget?.sitekey || !widget?.secret) throw new Error("Cloudflare Turnstile Widget ساخته شد اما کلیدها برنگشتند.");
+  const encryptedSecret = await encryptSecret(widget.secret, env);
+  await env.DB.prepare("UPDATE customers SET turnstile_site_key=?, turnstile_secret_enc=?, updated_at=? WHERE id=?")
+    .bind(widget.sitekey, encryptedSecret, Date.now(), id).run();
+  customer.turnstile_site_key = widget.sitekey;
+  customer.turnstile_secret_enc = encryptedSecret;
+  return widget.secret;
+}
+
 async function loginRateLimit(request, env) {
   const ipHash = await sha256(request.headers.get("CF-Connecting-IP") || "unknown-client");
   const now = Date.now();
@@ -492,7 +517,11 @@ async function handleApi(request, env, url) {
     const projectRef = parsed.hostname.match(/^([a-z0-9]{20})\.supabase\.co$/)?.[1];
     if (!projectRef || typeof body.supabase_access_token !== "string" || !body.supabase_access_token.trim()) return fail("آدرس پروژه و Supabase Access Token الزامی است.");
     const project = await verifySupabaseProject(projectRef, body.supabase_access_token.trim());
-    return json({ ok: true, project_ref: projectRef, project });
+    const apiKeys = await supabaseManagement("/v1/projects/" + projectRef + "/api-keys?reveal=true", body.supabase_access_token.trim()).catch(() => []);
+    const keyList = Array.isArray(apiKeys) ? apiKeys : [];
+    const publishable = keyList.find(x => String(x.api_key || "").startsWith("sb_publishable_") || x.type === "publishable") ||
+      keyList.find(x => /anon|publishable/i.test(String(x.name || "")) && String(x.api_key || "").startsWith("eyJ"));
+    return json({ ok: true, project_ref: projectRef, project, publishable_key: publishable?.api_key || "" });
   }
   if (request.method === "POST" && path === "/api/cloudflare/verify") {
     const body = await request.json();
@@ -508,7 +537,7 @@ async function handleApi(request, env, url) {
   }
   if (request.method === "POST" && path === "/api/customers") {
     const b = await request.json();
-    const required = ["name", "slug", "account_id", "cloudflare_token", "supabase_url", "publishable_key", "booking_slug", "turnstile_site_key", "supabase_access_token", "turnstile_secret_key"];
+    const required = ["name", "slug", "account_id", "cloudflare_token", "supabase_url", "publishable_key", "booking_slug", "supabase_access_token"];
     for (const field of required) if (typeof b[field] !== "string" || !b[field].trim()) return fail(`فیلد ${field} الزامی است.`);
     if (!/^[a-z0-9][a-z0-9-]{1,48}$/.test(b.slug)) return fail("شناسه مشتری فقط حروف کوچک انگلیسی، عدد و خط تیره باشد.");
     const primaryDomain = String(env.PRIMARY_DOMAIN || "datadate.ir").toLowerCase();
@@ -526,7 +555,7 @@ async function handleApi(request, env, url) {
     await verifySupabaseProject(projectRef, b.supabase_access_token.trim());
     const encrypted = await encryptSecret(b.cloudflare_token, env);
     const supabaseTokenEncrypted = await encryptSecret(b.supabase_access_token.trim(), env);
-    const turnstileSecretEncrypted = await encryptSecret(b.turnstile_secret_key.trim(), env);
+    const turnstileSecretEncrypted = b.turnstile_secret_key?.trim() ? await encryptSecret(b.turnstile_secret_key.trim(), env) : "";
     const id = crypto.randomUUID();
     await env.DB.prepare(`INSERT INTO customers
       (id,name,slug,domain,account_id,account_name,cloudflare_token_enc,supabase_url,publishable_key,booking_slug,turnstile_site_key,supabase_access_token_enc,turnstile_secret_enc,project_ref,pages_project,pages_url,current_version,status,notes,created_at,updated_at)
