@@ -60,7 +60,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: form-release-bundle
-          path: form-release.zip
+          path: form-release/**
           if-no-files-found: error
           retention-days: 14
 
