@@ -40,7 +40,7 @@
           <li>Worker را Deploy کن و دامنه <code>install.datadate.ir</code> را به آن وصل کن.</li>
           <li>در اولین ورود، رمز اصلی قوی بساز. این رمز فقط برای پنل مرکزی است.</li>
           <li>برای هر مشتری یک Cloudflare API Token محدود به همان Account با دسترسی Pages Edit بساز. Token را در فرم افزودن مشتری وارد کن.</li>
-          <li>اطلاعات Supabase همان مشتری را وارد کن. Publishable Key عمومی است؛ Service Role و Secret Key را هرگز وارد این پنل یا فرم نکن.</li>
+          <li>اطلاعات Supabase همان مشتری و Site Key عمومی Turnstile را وارد کن. Publishable Key عمومی است؛ Service Role و Secret Key را هرگز وارد این پنل یا فرم نکن.</li>
           <li>اتصال Cloudflare را بررسی کن، پروژه Pages را بساز و پس از استقرار فرم، بررسی سلامت را اجرا کن.</li>
         </ol>
         <div class="notice"><b>محدودیت فعلی:</b> ثبت مشتری، رمزنگاری توکن، ساخت پروژه Pages، پایش پاسخ Catalog و آپلود ZIP نسخه در این مرحله فراهم شده است؛ انتشار مستقیم Build، اتصال DNS بین اکانت‌ها و API کنترل تنظیمات زنده فرم در مراحل بعدی تکمیل می‌شوند.</div>
@@ -57,7 +57,7 @@
         <div class="wide"><button type="button" id="verifyToken" class="secondary">بررسی توکن و دریافت اکانت‌ها</button><div id="verifyResult" class="hint"></div></div>
         <label>Supabase Project URL<input name="supabase_url" type="url" required placeholder="https://xxxx.supabase.co"></label>
         <label>Publishable Key<input name="publishable_key" required></label>
-        <label>Booking Slug<input name="booking_slug" required></label>
+        <label>Booking Slug<input name="booking_slug" required></label><label>Turnstile Site Key<input name="turnstile_site_key" required></label>
         <label class="wide">یادداشت اولیه<textarea name="notes" rows="2" placeholder="اطلاعات تماس، وضعیت قرارداد، نکات فنی..."></textarea></label>
       </div>
       <div class="dialogActions"><button type="button" class="ghost" data-close>انصراف</button><button class="primary" type="submit">ذخیره مشتری</button></div>
